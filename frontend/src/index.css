@@ -1,0 +1,23 @@
+/* GLOBAL RESET */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* FONT */
+body {
+  font-family: "Inter", Arial, sans-serif;
+  background: #F5F7FA;
+  color: #1A1D1F;
+}
+
+/* COLOR VARIABLES */
+:root {
+  --primary: #1E4C8A;
+  --secondary: #F5F7FA;
+  --border: #E1E4E8;
+  --success: #16A34A;
+  --danger: #DC2626;
+  --card-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+}

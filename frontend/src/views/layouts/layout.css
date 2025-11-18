@@ -1,0 +1,7 @@
+/* MAIN CONTENT AREA */
+.content-area {
+  padding: 30px;
+  width: 100%;
+  margin-left: 240px; /* default sidebar width */
+  transition: 0.3s;
+}

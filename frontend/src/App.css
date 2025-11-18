@@ -1,0 +1,35 @@
+body {
+  margin: 0;
+  padding: 0;
+  background: #0061f1;
+  font-family: "Inter", sans-serif;
+  color: #1A1D1F;
+}
+
+.card {
+  background: white;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid #E1E4E8;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+  margin-bottom: 20px;
+}
+
+.btn-primary {
+  background: #1E4C8A !important;
+  border: none !important;
+}
+
+.btn-success {
+  background: #16A34A !important;
+  border: none !important;
+}
+
+a {
+  color: #1E4C8A;
+  text-decoration: none;
+}
+
+a:hover {
+  opacity: 0.8;
+}
