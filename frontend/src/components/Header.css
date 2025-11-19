@@ -1,0 +1,129 @@
+/* ===========================
+   HEADER BASE
+=========================== */
+.header {
+  height: 60px;
+  background: #ffffff;
+  border-bottom: 1px solid #dce3ee;
+  position: fixed;
+  top: 0;
+  left: 230px;
+  right: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 20px;
+  transition: left 0.25s ease;
+
+  z-index: 1100;
+}
+
+.header.collapsed {
+  left: 70px;
+}
+
+/* ===========================
+   LEFT SIDE
+=========================== */
+.header-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1e4c8a;
+}
+
+/* ===========================
+   RIGHT SIDE
+=========================== */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+/* Role badge */
+.role-badge {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  color: white;
+  font-weight: 600;
+}
+
+.role-badge.teacher {
+  background: #1e4c8a;
+}
+
+.role-badge.admin {
+  background: #c92d39;
+}
+
+/* Username text */
+.user-name {
+  font-size: 14px;
+  color: #333;
+  font-weight: 500;
+}
+
+/* ===========================
+   AVATAR + DROPDOWN
+=========================== */
+.avatar-wrapper {
+  position: relative;
+}
+
+.avatar-circle {
+  width: 36px;
+  height: 36px;
+  background: #1e4c8a;
+  border-radius: 50%;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+
+  transition: 0.2s ease;
+}
+
+.avatar-circle:hover {
+  opacity: 0.85;
+}
+
+/* Dropdown menu */
+.dropdown-menu {
+  position: absolute;
+  top: 42px;
+  right: 0;
+
+  background: white;
+  border: 1px solid #dbe2ea;
+  border-radius: 6px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+
+  display: none;
+  flex-direction: column;
+}
+
+.avatar-wrapper:hover .dropdown-menu {
+  display: flex;
+}
+
+.dropdown-menu button {
+  padding: 10px 14px;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+
+  font-size: 14px;
+  color: #333;
+}
+
+.dropdown-menu button:hover {
+  background: #f1f5fb;
+}

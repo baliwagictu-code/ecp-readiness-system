@@ -1,0 +1,24 @@
+/* utils.css */
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* consistent small card */
+.card {
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(15,23,42,0.06);
+  padding: 16px;
+  overflow: hidden;
+}
+
+/* small responsive grid helper */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+@media (max-width: 900px) {
+  .grid-2 { grid-template-columns: 1fr; }
+}

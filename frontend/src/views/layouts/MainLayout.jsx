@@ -1,22 +1,33 @@
-import Sidebar from "../components/Sidebar";
-import Header from "../components/Header";
-import Footer from "../components/Footer";
+import { Outlet } from "react-router-dom";
+import { useState } from "react";
+import TeacherSidebar from "../../components/TeacherSidebar";
+import Header from "../../components/Header";
+import Footer from "../../components/Footer";
 import "./MainLayout.css";
 
-export default function MainLayout({ children }) {
+export default function MainLayout() {
+  const [collapsed, setCollapsed] = useState(
+    localStorage.getItem("sidebar-collapsed") === "true"
+  );
+
   return (
-    <div className="layout-container">
-      
-      <Sidebar />
+    <div className="layout-wrapper">
 
-      <Header />
+      {/* Sidebar */}
+      <TeacherSidebar collapsed={collapsed} setCollapsed={setCollapsed} />
 
-      <div className="content-area" id="content-area">
-        {children}
+      {/* Header */}
+      <Header collapsed={collapsed} />
+
+      {/* Main Content Wrapper */}
+      <div className={`main-content ${collapsed ? "collapsed" : ""}`}>
+        <div className="content-area">
+          <Outlet />
+        </div>
       </div>
 
-      <Footer />
-
+      {/* Footer */}
+      <Footer collapsed={collapsed} />
     </div>
   );
 }

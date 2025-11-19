@@ -1,0 +1,156 @@
+/* ===========================
+   SIDEBAR BASE
+=========================== */
+.sidebar {
+  width: 230px;
+  height: 100vh;
+  background: #1e4c8a;
+  color: white;
+  position: fixed;
+  top: 0;
+  left: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  padding-top: 60px; 
+  padding-left: 10px;
+  padding-right: 10px;
+
+  transition: width 0.25s ease;
+  z-index: 1200;
+}
+
+.sidebar.collapsed {
+  width: 70px;
+}
+
+/* ===========================
+   TOGGLE BUTTON
+=========================== */
+.toggle-btn {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: white;
+}
+
+.toggle-icon {
+  font-size: 22px;
+  transition: transform 0.3s ease;
+}
+
+.toggle-icon.rotated {
+  transform: rotate(180deg);
+}
+
+/* ===========================
+   MENU
+=========================== */
+.menu-list {
+  list-style: none;
+  padding: 0;
+  margin-top: 12px;
+  flex-grow: 1;
+}
+
+.menu-list li {
+  margin-bottom: 14px;
+  position: relative;
+}
+
+.menu-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: white;
+  padding: 10px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.menu-list li.active .menu-link,
+.menu-link:hover {
+  background: #163a6a;
+}
+
+.icon {
+  font-size: 22px;
+}
+
+.sidebar.collapsed .label {
+  display: none;
+}
+
+/* ===========================
+   LOGOUT
+=========================== */
+.logout-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #d9534f;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: none;
+  color: white;
+  cursor: pointer;
+  margin-bottom: 20px;
+  position: relative;
+}
+
+.logout-btn:hover {
+  background: #c9302c;
+}
+
+.sidebar.collapsed .logout-btn .label {
+  display: none;
+}
+
+/* ===========================
+   TOOLTIP (Collapsed Mode)
+=========================== */
+.sidebar.collapsed .menu-list li::after {
+  content: attr(title);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: #0f172a;
+  padding: 6px 10px;
+  color: white;
+  font-size: 13px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.sidebar.collapsed .menu-list li:hover::after {
+  opacity: 1;
+}
+
+/* Tooltip for logout */
+.sidebar.collapsed .logout-btn::after {
+  content: attr(title);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: #0f172a;
+  padding: 6px 10px;
+  color: white;
+  font-size: 13px;
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sidebar.collapsed .logout-btn:hover::after {
+  opacity: 1;
+}

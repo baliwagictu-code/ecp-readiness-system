@@ -1,0 +1,142 @@
+.profile-container {
+  animation: fadeIn 0.4s ease;
+}
+
+.profile-title {
+  font-size: 28px;
+  color: #1e4c8a;
+  margin-bottom: 20px;
+}
+
+/* TOP SECTION */
+.profile-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 25px;
+}
+
+/* Picture card */
+.profile-picture-box {
+  width: 260px;
+  background: white;
+  padding: 20px;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  text-align: center;
+}
+
+.profile-picture {
+  width: 110px;
+  height: 110px;
+  background: #1e4c8a;
+  color: white;
+  font-size: 36px;
+  font-weight: bold;
+  border-radius: 100%;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-name {
+  font-size: 20px;
+  font-weight: bold;
+  color: #1e4c8a;
+}
+
+.profile-email {
+  color: #666;
+  font-size: 14px;
+  margin-top: 5px;
+}
+
+.profile-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.edit-btn {
+  background: #1e4c8a;
+  color: white;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.profile-img {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.edit-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #d0d4d9;
+  margin-top: 5px;
+}
+
+/* Right side info card */
+.profile-info-box {
+  flex: 1;
+  background: white;
+  padding: 25px;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+
+.info-grid {
+  margin-top: 15px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 15px;
+}
+
+.info-item label {
+  font-weight: bold;
+  color: #1e4c8a;
+}
+
+.info-item p {
+  margin-top: 5px;
+  color: #444;
+}
+
+/* Stats */
+.section-title {
+  margin-top: 35px;
+  margin-bottom: 15px;
+  color: #1e4c8a;
+}
+
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 20px;
+}
+
+.stat-card {
+  background: white;
+  padding: 20px;
+  border-radius: 14px;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+
+.stat-value {
+  font-size: 28px;
+  color: #1e4c8a;
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+/* Animation */
+@keyframes fadeIn {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: 0; }
+}

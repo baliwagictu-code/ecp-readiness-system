@@ -1,13 +1,23 @@
-.layout-container {
+/* Wrapper of entire page */
+.layout-wrapper {
   display: flex;
 }
 
-/* Content area adjusts below header and above footer */
-.content-area {
-  margin-left: 240px;  /* same as sidebar */
-  margin-top: 60px;    /* header height */
-  margin-bottom: 45px; /* footer height */
-  padding: 30px;
+/* MAIN CONTENT AREA */
+.main-content {
+  margin-left: 230px;
+  padding-top: 70px;   /* for header */
+  transition: margin-left 0.25s ease;
   width: 100%;
-  transition: 0.3s;
+}
+
+.main-content.collapsed {
+  margin-left: 70px;
+}
+
+/* Internal content padding */
+.content-area {
+  padding: 25px;
+  padding-top: 10px;      /* Clean spacing under header */
+  min-height: calc(100vh - 110px); /* Header + Footer spacing */
 }

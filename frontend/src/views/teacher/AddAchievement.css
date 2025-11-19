@@ -1,0 +1,56 @@
+.add-ach-container {
+  animation: fadeIn 0.4s ease;
+}
+
+.add-ach-container h1 {
+  color: #1e4c8a;
+  font-size: 28px;
+}
+
+.add-ach-subtitle {
+  margin-top: 5px;
+  margin-bottom: 20px;
+  color: #555;
+}
+
+.add-ach-form {
+  background: white;
+  padding: 25px;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+  width: 100%;
+  max-width: 600px;
+}
+
+.input-field {
+  width: 100%;
+  padding: 10px 12px;
+  margin-top: 5px;
+  margin-bottom: 18px;
+  border-radius: 8px;
+  border: 1px solid #d0d4d9;
+}
+
+.textarea {
+  height: 100px;
+  resize: none;
+}
+
+.save-btn {
+  width: 100%;
+  padding: 12px;
+  background: #1e4c8a;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.save-btn:hover {
+  background: #163a6a;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: 0; }
+}

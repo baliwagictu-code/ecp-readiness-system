@@ -1,0 +1,52 @@
+.admin-teacherdetails-container {
+  animation: fadeIn 0.4s ease;
+}
+
+.readiness-card {
+  background: white;
+  padding: 18px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  width: 200px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.readiness-value {
+  font-size: 32px;
+  color: #1e4c8a;
+  font-weight: bold;
+}
+
+.detail-table table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+
+.detail-table th,
+.detail-table td {
+  padding: 12px;
+  border-bottom: 1px solid #eee;
+}
+
+.approve-btn {
+  background: #1e4c8a;
+  color: white;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: none;
+}
+
+.approve-btn:hover {
+  background: #163a6a;
+}
+
+.section-title {
+  margin-top: 20px;
+  margin-bottom: 10px;
+  color: #1e4c8a;
+}

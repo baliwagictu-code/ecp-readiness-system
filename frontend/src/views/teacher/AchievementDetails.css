@@ -1,0 +1,57 @@
+.details-container {
+  animation: fadeIn 0.4s ease;
+}
+
+.back-btn {
+  display: inline-block;
+  margin-bottom: 15px;
+  text-decoration: none;
+  color: #1e4c8a;
+  font-size: 14px;
+}
+
+.details-title {
+  font-size: 28px;
+  color: #1e4c8a;
+  margin-bottom: 15px;
+}
+
+.details-card {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  max-width: 650px;
+}
+
+.details-card p {
+  margin-top: 8px;
+  font-size: 16px;
+}
+
+.details-notes-title {
+  margin-top: 15px;
+  color: #1e4c8a;
+}
+
+.details-notes {
+  white-space: pre-wrap;
+  color: #444;
+  margin-bottom: 20px;
+}
+
+.download-btn {
+  display: inline-block;
+  background: #1e4c8a;
+  color: white;
+  padding: 10px 14px;
+  border-radius: 8px;
+  text-decoration: none;
+  margin-top: 10px;
+}
+
+/* Animation */
+@keyframes fadeIn {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: 0; }
+}

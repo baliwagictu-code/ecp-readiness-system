@@ -1,0 +1,24 @@
+.footer {
+  height: 45px;
+  background: #ffffff;
+  border-top: 1px solid #dce3ee;
+
+  position: fixed;
+  bottom: 0;
+  left: 230px;        /* matches sidebar expanded */
+  right: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 13px;
+  color: #444;
+
+  transition: left 0.25s ease;
+  z-index: 1100;
+}
+
+.footer.collapsed {
+  left: 70px;         /* matches sidebar collapsed */
+}

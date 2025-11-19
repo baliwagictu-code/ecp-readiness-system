@@ -1,0 +1,78 @@
+.login-container {
+  height: 100vh;
+  width: 100%;
+  background: linear-gradient(
+    135deg,
+    #1e4c8a 0%,
+    #2a6bbf 50%,
+    #4e8bd8 100%
+  );
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+/* White card */
+.login-box {
+  background: white;
+  padding: 40px 35px;
+  border-radius: 14px;
+  width: 360px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+  text-align: center;
+}
+
+.login-title {
+  font-size: 24px;
+  font-weight: bold;
+  color: #1e4c8a;
+  margin-bottom: 20px;
+}
+
+.login-subtitle {
+  font-size: 14px;
+  color: #777;
+  margin-bottom: 25px;
+}
+
+/* Inputs */
+.login-input {
+  width: 100%;
+  margin-bottom: 15px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #d0d4d9;
+  font-size: 16px;
+  outline: none;
+}
+
+.login-input:focus {
+  border-color: #1e4c8a;
+  box-shadow: 0 0 5px rgba(30, 76, 138, 0.5);
+}
+
+/* Button */
+.login-btn {
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+  background: #1e4c8a;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  cursor: pointer;
+  margin-top: 5px;
+  transition: background 0.2s ease;
+}
+
+.login-btn:hover {
+  background: #163a6a;
+}
+
+/* Footer */
+.login-footer {
+  margin-top: 20px;
+  font-size: 13px;
+  color: #666;
+}
