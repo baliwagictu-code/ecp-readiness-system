@@ -1,6 +1,8 @@
 import "./Achievements.css";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { toast } from "react-toastify";
+
 
 export default function Achievements() {
   const [search, setSearch] = useState("");

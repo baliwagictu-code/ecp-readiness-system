@@ -79,11 +79,15 @@ export default function ReadinessChecker() {
 
       <h2 className="section-title">What You Still Need</h2>
       <div className="missing-card">
-        <ul>
-          {missingItems.map((item, index) => (
-            <li key={index}>✔ {item}</li>
-          ))}
-        </ul>
+        {missingItems.length === 0 ? (
+          <p className="empty-state">No missing requirements. Great job!</p>
+        ) : (
+          <ul>
+            {missingItems.map((item, index) => (
+              <li key={index}>✔ {item}</li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <h2 className="section-title">Recommendations</h2>

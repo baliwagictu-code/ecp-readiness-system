@@ -84,19 +84,23 @@ export default function TeacherDetails() {
           </thead>
 
           <tbody>
-            {teacher.ipcrf.map((i, index) => (
-              <tr key={index}>
-                <td>{i.year}</td>
-                <td>{i.rating}</td>
-                <td>{i.status}</td>
-                <td>
-                  {i.status === "Pending" && (
-                    <button className="approve-btn">Approve</button>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {teacher.achievements.length === 0 ? (
+              <tr><td colSpan="3" className="empty-state">No achievements submitted.</td></tr>
+            ) : (
+              teacher.achievements.map(a => (
+                <tr key={a.id}>
+                  <td>{a.title}</td>
+                  <td>{a.status}</td>
+                  <td>
+                    {a.status === "Pending" && (
+                      <button className="approve-btn">Approve</button>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
+
         </table>
       </div>
 

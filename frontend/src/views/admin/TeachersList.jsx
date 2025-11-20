@@ -26,19 +26,26 @@ export default function TeachersList() {
         </thead>
 
         <tbody>
-          {teachers.map(t => (
-            <tr key={t.id}>
-              <td>{t.name}</td>
-              <td>{t.position}</td>
-              <td>{t.readiness}%</td>
-              <td>
-                <Link to={`/admin/teacher/${t.id}`} className="view-btn">
-                  View Details
-                </Link>
-              </td>
+          {teachers.length === 0 ? (
+            <tr>
+              <td colSpan="4" className="empty-state">No teachers found.</td>
             </tr>
-          ))}
+          ) : (
+            teachers.map(t => (
+              <tr key={t.id}>
+                <td>{t.name}</td>
+                <td>{t.position}</td>
+                <td>{t.readiness}%</td>
+                <td>
+                  <Link to={`/admin/teacher/${t.id}`} className="view-btn">
+                    View Details
+                  </Link>
+                </td>
+              </tr>
+            ))
+          )}
         </tbody>
+
       </table>
 
     </div>

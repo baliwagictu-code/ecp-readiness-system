@@ -70,10 +70,10 @@ export default function Dashboard() {
   const userEmail = localStorage.getItem("userEmail");
 
   return (
-    <div className="page-container">
+    <div className="dashboard-container">
 
-        <h1 className="page-title">Welcome, {userEmail}</h1>
-        <p className="page-subtitle">
+        <h1 className="dashboard-title">Welcome, {userEmail}</h1>
+        <p className="dashboard-subtitle">
           Here is your current progress in the ECP Readiness System.
         </p>
 

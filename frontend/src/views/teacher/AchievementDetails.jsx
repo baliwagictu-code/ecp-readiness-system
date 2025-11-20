@@ -37,12 +37,15 @@ export default function AchievementDetails() {
 
   if (!achievement) {
     return (
-      <div className="details-container">
-        <h1>Achievement Not Found</h1>
-        <Link to="/achievements">Back to Achievements</Link>
-      </div>
+      <MainLayout>
+        <div className="details-container">
+          <p className="empty-state">Achievement not found.</p>
+          <Link to="/achievements">Back to Achievements</Link>
+        </div>
+      </MainLayout>
     );
   }
+
 
   return (
     <div className="details-container">

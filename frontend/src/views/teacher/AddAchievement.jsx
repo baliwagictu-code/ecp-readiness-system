@@ -23,7 +23,7 @@ export default function AddAchievement() {
 
   function handleSubmit(e) {
     e.preventDefault();
-
+    toast.success("Achievement saved!");
     // Later we send this to backend
     console.log(formData);
 

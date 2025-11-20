@@ -1,5 +1,9 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import { Suspense, useState } from "react";
+import LoadingOverlay from "./components/LoadingOverlay";
 
 // AUTH
 import Login from "./views/auth/Login";
@@ -23,36 +27,50 @@ import TeachersList from "./views/admin/TeachersList";
 import TeacherDetails from "./views/admin/TeacherDetails";
 import Approvals from "./views/admin/Approvals";
 
-
 function App() {
+  const [loading] = useState(false);
+
   return (
     <Router>
-      <Routes>
 
-        {/* LOGIN */}
-        <Route path="/" element={<Login />} />
+      {/* Global Toast Notifications */}
+      <ToastContainer position="top-right" autoClose={2000} theme="light" />
 
-        {/* TEACHER ROUTES WRAPPED IN MAINLAYOUT */}
-        <Route element={<MainLayout />}>
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/achievements" element={<Achievements />} />
-          <Route path="/add-achievement" element={<AddAchievement />} />
-          <Route path="/achievement/:id" element={<AchievementDetails />} />
-          <Route path="/ipcrf" element={<IPCRFUpload />} />
-          <Route path="/readiness" element={<ReadinessChecker />} />
-          <Route path="/profile" element={<Profile />} />
-        </Route>
+      {/* Global Loading Overlay */}
+      <LoadingOverlay loading={loading} />
 
-        {/* ADMIN ROUTES WRAPPED IN ADMINLAYOUT */}
-        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route path="dashboard" element={<AdminDashboard />} />
-            <Route path="teachers" element={<TeachersList />} />
-            <Route path="teacher/:id" element={<TeacherDetails />} />
-            <Route path="approvals" element={<Approvals />} />
+      <Suspense fallback={<LoadingOverlay loading={true} />}>
+        <Routes>
+
+          {/* PUBLIC ROUTE */}
+          <Route path="/" element={<Login />} />
+
+          {/* TEACHER ROUTES */}
+          <Route element={<ProtectedRoute allowedRoles={["teacher"]} />}>
+            <Route element={<MainLayout />}>
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/achievements" element={<Achievements />} />
+              <Route path="/add-achievement" element={<AddAchievement />} />
+              <Route path="/achievement/:id" element={<AchievementDetails />} />
+              <Route path="/ipcrf" element={<IPCRFUpload />} />
+              <Route path="/readiness" element={<ReadinessChecker />} />
+              <Route path="/profile" element={<Profile />} />
+            </Route>
           </Route>
-        </Route>
-      </Routes>
+
+          {/* ADMIN ROUTES */}
+          <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route path="dashboard" element={<AdminDashboard />} />
+              <Route path="teachers" element={<TeachersList />} />
+              <Route path="teacher/:id" element={<TeacherDetails />} />
+              <Route path="approvals" element={<Approvals />} />
+            </Route>
+          </Route>
+
+        </Routes>
+      </Suspense>
+
     </Router>
   );
 }

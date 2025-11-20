@@ -1,23 +1,36 @@
 import "./Login.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
 export default function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
-  const isAdmin = email.includes("admin");
 
   function handleLogin(e) {
     e.preventDefault();
+
+    // Minimal validation
+    if (!email.includes("@")) {
+      toast.error("Please enter a valid email.");
+      return;
+    }
+
+    // Very simple role detection (placeholder for backend auth)
+    const isAdmin = email.toLowerCase().includes("admin");
+
+    // Save user session
     localStorage.setItem("userEmail", email);
     localStorage.setItem("role", isAdmin ? "admin" : "teacher");
-    
-    if (isAdmin) {
-  navigate("/admin/dashboard");
-} else {
-  navigate("/dashboard");
-}
 
+    toast.success("Welcome!");
+
+    // Redirect based on role
+    if (isAdmin) {
+      navigate("/admin/dashboard");
+    } else {
+      navigate("/dashboard");
+    }
   }
 
   return (
@@ -33,6 +46,7 @@ export default function Login() {
             className="login-input"
             placeholder="Enter your DepEd email"
             required
+            value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
 

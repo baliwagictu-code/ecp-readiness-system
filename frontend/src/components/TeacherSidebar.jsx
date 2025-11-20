@@ -1,10 +1,24 @@
 import "./TeacherSidebar.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { FiHome, FiBook, FiPlusCircle, FiFileText, FiUser, FiChevronLeft } from "react-icons/fi";
+import { 
+  FiHome, 
+  FiAward, 
+  FiFileText, 
+  FiLayers, 
+  FiUser, 
+  FiChevronLeft,
+  FiLogOut,
+  FiBook, FiPlusCircle
+} from "react-icons/fi";
+import { useState } from "react";
+import ConfirmModal from "./ConfirmModal";
+
 
 export default function TeacherSidebar({ collapsed, setCollapsed }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const [logoutModal, setLogoutModal] = useState(false);
+
 
   return (
     <div className={`sidebar ${collapsed ? "collapsed" : ""}`}>
@@ -65,17 +79,22 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
       </ul>
 
       {/* Logout */}
-      <button
-        className="logout-btn"
-        title="Logout"
-        onClick={() => {
+      <button className="logout-btn" onClick={() => setLogoutModal(true)}>
+        <FiLogOut className="icon" />
+        {!collapsed && <span>Logout</span>}
+      </button>
+
+      <ConfirmModal
+        open={logoutModal}
+        title="Confirm Logout"
+        message="Are you sure you want to log out?"
+        onCancel={() => setLogoutModal(false)}
+        onConfirm={() => {
           localStorage.clear();
           navigate("/");
         }}
-      >
-        <FiUser className="icon" />
-        {!collapsed && <span className="label">Logout</span>}
-      </button>
+      />
+
 
     </div>
   );

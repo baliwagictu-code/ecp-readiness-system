@@ -1,6 +1,14 @@
 import "./Approvals.css";
+import { toast } from "react-toastify";
+import { useState } from "react";
+import ConfirmModal from "../../components/ConfirmModal";
+
 
 export default function Approvals() {
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [selectedItem, setSelectedItem] = useState(null);
+
   
   // Mock data (replace later with backend)
   const pendingAchievements = [
@@ -22,22 +30,38 @@ export default function Approvals() {
       {/* Pending Achievements Section */}
       <h2 className="section-title">Pending Achievements</h2>
       <div className="approval-list">
-        {pendingAchievements.map((item) => (
-          <div key={item.id} className="approval-card">
-            <p>
-              <strong>{item.teacher}</strong> submitted an achievement:
-            </p>
-            <p className="approval-title">{item.title}</p>
 
-            <button className="approve-btn">Approve</button>
-          </div>
-        ))}
+        {pendingAchievements.length === 0 ? (
+          <p className="empty-state">No pending achievements.</p>
+        ) : (
+          pendingAchievements.map((item) => (
+            <div key={item.id} className="approval-card">
+              <p>
+                <strong>{item.teacher}</strong> submitted an achievement:
+              </p>
+              <p className="approval-title">{item.title}</p>
+
+              <button
+                className="approve-btn"
+                onClick={() => {
+                  setSelectedItem(item);
+                  setModalOpen(true);
+                }}
+              >
+                Approve
+              </button>
+
+            </div>
+          ))
+        )}
+
       </div>
 
-      {/* Pending IPCRF Section */}
-      <h2 className="section-title">Pending IPCRF Ratings</h2>
-      <div className="approval-list">
-        {pendingIPCRF.map((item) => (
+
+      {pendingIPCRF.length === 0 ? (
+        <p className="empty-state">No pending IPCRF submissions.</p>
+      ) : (
+        pendingIPCRF.map((item) => (
           <div key={item.id} className="approval-card">
             <p>
               <strong>{item.teacher}</strong> submitted IPCRF:
@@ -48,8 +72,20 @@ export default function Approvals() {
 
             <button className="approve-btn">Approve</button>
           </div>
-        ))}
-      </div>
+        ))
+      )}
+
+      <ConfirmModal
+        open={modalOpen}
+        title="Confirm Approval"
+        message={`Are you sure you want to approve "${selectedItem?.title || "this"}"?`}
+        onCancel={() => setModalOpen(false)}
+        onConfirm={() => {
+          setModalOpen(false);
+          toast.success("Approved!");
+        }}
+      />
+
 
     </div>
   );
