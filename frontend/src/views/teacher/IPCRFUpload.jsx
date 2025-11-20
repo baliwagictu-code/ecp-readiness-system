@@ -19,6 +19,24 @@ export default function IPCRFUpload() {
   function handleSubmit(e) {
     e.preventDefault();
 
+    if (!file) {
+      toast.error("Please upload a file.");
+      return;
+    }
+    if (!rating) {
+      toast.error("Please enter a rating.");
+      return;
+    }
+    if (!year) {
+      toast.error("Please select a year.");
+      return;
+    }
+    if (!notes) {
+      toast.error("Please enter notes.");
+      return;
+    }
+    // Later we send this to backend
+
     console.log({
       file,
       rating,
@@ -94,18 +112,23 @@ export default function IPCRFUpload() {
         </thead>
 
         <tbody>
-          {ipcrfRecords.map((rec, index) => (
-            <tr key={index}>
-              <td>{rec.year}</td>
-              <td>{rec.rating}</td>
-              <td>
-                <a href={rec.fileUrl} target="_blank" rel="noopener noreferrer">
-                  View
-                </a>
-              </td>
+          {ipcrfRecords.length === 0 ? (
+            <tr>
+              <td colSpan="3" className="empty-state">No IPCRF records yet.</td>
             </tr>
-          ))}
+          ) : (
+            ipcrfRecords.map((rec, index) => (
+              <tr key={index}>
+                <td>{rec.year}</td>
+                <td>{rec.rating}</td>
+                <td>
+                  <a href={rec.fileUrl} target="_blank">View</a>
+                </td>
+              </tr>
+            ))
+          )}
         </tbody>
+
       </table>
     </div>
   );

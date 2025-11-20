@@ -1,5 +1,7 @@
 import "./AchievementDetails.css";
 import { useParams, Link } from "react-router-dom";
+import { toast } from "react-toastify";
+
 
 const mockAchievements = [
   {
@@ -45,6 +47,7 @@ export default function AchievementDetails() {
       </MainLayout>
     );
   }
+
 
 
   return (

@@ -62,17 +62,28 @@ export default function Achievements() {
         </select>
       </div>
 
+      {/* Achievement List */}
       <div className="achievements-list">
-        {filtered.map(a => (
-          <div className="achievement-card" key={a.id}>
-            <div className="achievement-info">
-              <h3 className="achievement-title">{a.title}</h3>
-              <p className="achievement-meta">{a.category} • <span>{a.ppst}</span></p>
-              <p className="achievement-date">{a.date}</p>
+
+        {filteredAchievements.length === 0 ? (
+          <p className="empty-state">No achievements found.</p>
+        ) : (
+          filteredAchievements.map(a => (
+            <div className="achievement-card" key={a.id}>
+              <div className="achievement-info">
+                <h3 className="achievement-title">{a.title}</h3>
+                <p className="achievement-meta">
+                  {a.category} • <span>{a.ppst}</span>
+                </p>
+                <p className="achievement-date">{a.date}</p>
+              </div>
+              <Link to={`/achievement/${a.id}`} className="view-btn">
+                View
+              </Link>
             </div>
-            <Link to={`/achievement/${a.id}`} className="view-btn">View</Link>
-          </div>
-        ))}
+          ))
+        )}
+
       </div>
 
     </div>

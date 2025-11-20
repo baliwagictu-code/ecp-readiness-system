@@ -22,7 +22,7 @@ body {
 
 .btn-success {
   background: #16A34A !important;
-  border: none !important;
+  border: none !important; 
 }
 
 a {
@@ -33,3 +33,4 @@ a {
 a:hover {
   opacity: 0.8;
 }
+
