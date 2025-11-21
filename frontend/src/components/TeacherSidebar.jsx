@@ -8,7 +8,8 @@ import {
   FiUser, 
   FiChevronLeft,
   FiLogOut,
-  FiBook, FiPlusCircle
+  FiBook, 
+  FiPlusCircle
 } from "react-icons/fi";
 import { useState } from "react";
 import ConfirmModal from "./ConfirmModal";
@@ -62,6 +63,13 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
           </Link>
         </li>
 
+        <li className={location.pathname === "/documents" ? "active" : ""}>
+          <Link to="/documents" className="menu-link" title="Documents">
+            <FiFileText className="icon" />
+            {!collapsed && <span className="label">Documents</span>}
+          </Link>
+        </li>
+
         <li title="Readiness" className={location.pathname === "/readiness" ? "active" : ""}>
           <Link to="/readiness" className="menu-link">
             <FiFileText className="icon" />
@@ -73,6 +81,16 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
           <Link to="/profile" className="menu-link">
             <FiUser className="icon" />
             {!collapsed && <span className="label">Profile</span>}
+          </Link>
+        </li>
+
+        <li
+          className={location.pathname === "/ier" ? "active" : ""}
+          title="IER"
+        >
+          <Link to="/ier" className="menu-link">
+            <FiFileText className="icon" />
+            {!collapsed && <span className="label">IER</span>}
           </Link>
         </li>
 

@@ -21,7 +21,7 @@ body {
 .page-subtitle, h2 {
   font-size: 18px;
   font-weight: 500;
-  color: #4b5563;
+  color: #ffffff;
   margin-bottom: 20px;
 }
 
@@ -36,7 +36,7 @@ body {
 /* TABLE TITLES & LABELS */
 .label {
   font-weight: 600;
-  color: #374151;
+  color: #ffffff;
 }
 
 /* ===========================
@@ -71,3 +71,4 @@ body {
   background: #dce3ee;
   margin: 25px 0;
 }
+

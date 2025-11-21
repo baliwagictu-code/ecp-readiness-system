@@ -28,7 +28,8 @@
    LEFT SIDE
 =========================== */
 .header-title {
-  font-size: 18px;
+  padding-top: 20px;
+  font-size: 22px;
   font-weight: 600;
   color: #1e4c8a;
 }

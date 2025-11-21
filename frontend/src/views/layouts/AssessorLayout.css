@@ -1,0 +1,24 @@
+/* AssessorLayout.css - simple layout consistent with MainLayout */
+.assessor-layout-wrapper {
+  display: flex;
+}
+
+.assessor-main-content {
+  margin-left: 230px;
+  margin-top: 60px;
+  width: calc(100% - 230px);
+  padding-bottom: 60px;
+  transition: margin-left 0.3s ease;
+}
+
+.assessor-content-area {
+  padding: 24px;
+  min-height: calc(100vh - 120px);
+  background: #f6f8fb;
+}
+
+/* collapsed version if needed */
+.assessor-main-content.collapsed {
+  margin-left: 70px;
+  width: calc(100% - 70px);
+}

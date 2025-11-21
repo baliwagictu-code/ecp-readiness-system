@@ -1,8 +1,6 @@
 import "./Achievements.css";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { toast } from "react-toastify";
-
 
 export default function Achievements() {
   const [search, setSearch] = useState("");
@@ -16,12 +14,13 @@ export default function Achievements() {
     { id: 3, title: "Advanced PPST Understanding", category: "Training", date: "2024", ppst: "Domain 3" },
   ];
 
-  const filtered = achievements.filter(a => {
+  // ✅ FILTER LOGIC MUST COME BEFORE RENDER
+  const filteredAchievements = achievements.filter(a => {
     return (
       a.title.toLowerCase().includes(search.toLowerCase()) &&
-      (!domainFilter || a.ppst === domainFilter) &&
-      (!categoryFilter || a.category === categoryFilter) &&
-      (!yearFilter || a.date === yearFilter)
+      (domainFilter ? a.ppst === domainFilter : true) &&
+      (categoryFilter ? a.category === categoryFilter : true) &&
+      (yearFilter ? a.date === yearFilter : true)
     );
   });
 
@@ -33,6 +32,7 @@ export default function Achievements() {
         <Link to="/add-achievement" className="add-btn">+ Add Achievement</Link>
       </div>
 
+      {/* Search */}
       <input
         type="text"
         placeholder="Search achievements..."
@@ -41,6 +41,7 @@ export default function Achievements() {
         onChange={(e) => setSearch(e.target.value)}
       />
 
+      {/* Filters */}
       <div className="achievement-filters">
         <select className="filter-input" onChange={(e) => setDomainFilter(e.target.value)}>
           <option value="">All PPST Domains</option>
@@ -72,14 +73,11 @@ export default function Achievements() {
             <div className="achievement-card" key={a.id}>
               <div className="achievement-info">
                 <h3 className="achievement-title">{a.title}</h3>
-                <p className="achievement-meta">
-                  {a.category} • <span>{a.ppst}</span>
-                </p>
+                <p className="achievement-meta">{a.category} • <span>{a.ppst}</span></p>
                 <p className="achievement-date">{a.date}</p>
               </div>
-              <Link to={`/achievement/${a.id}`} className="view-btn">
-                View
-              </Link>
+
+              <Link to={`/achievement/${a.id}`} className="view-btn">View</Link>
             </div>
           ))
         )}

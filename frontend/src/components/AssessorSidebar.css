@@ -1,0 +1,132 @@
+/* scoped assessor sidebar styles - won't affect other sidebars */
+
+.assessor-sidebar {
+  width: 230px;
+  height: 100vh;
+  background: #1e4c8a;
+  color: #fff;
+
+  position: fixed;
+  left: 0;
+  top: 0;
+
+  padding-top: 60px; /* align with header */
+  padding-left: 10px;
+  padding-right: 10px;
+
+  display: flex;
+  flex-direction: column;
+  transition: width 0.25s ease;
+  z-index: 2000;
+  box-sizing: border-box;
+  position: relative; /* ensures toggle button positioned inside */
+}
+
+.assessor-sidebar.collapsed {
+  width: 70px;
+}
+
+/* toggle */
+.assessor-toggle-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  z-index: 3000;             /* ensure clickable */
+  pointer-events: auto;      /* ensure not blocked */
+}
+
+.assessor-toggle-icon {
+  font-size: 20px;
+  transition: transform 0.25s ease;
+}
+
+.assessor-toggle-icon.rotated {
+  transform: rotate(180deg);
+}
+
+/* brand */
+.assessor-brand {
+  text-align: center;
+  font-weight: 700;
+  padding: 8px 0;
+  margin-bottom: 12px;
+}
+
+/* menu */
+.assessor-menu {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  flex-grow: 1;
+}
+
+.assessor-menu li {
+  margin-bottom: 12px;
+  position: relative; /* tooltip */
+}
+
+.assessor-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  text-decoration: none;
+  padding: 10px 12px;
+  border-radius: 8px;
+  transition: background 0.15s ease;
+}
+
+.assessor-link:hover,
+.assessor-menu li.active .assessor-link {
+  background: #163a6a;
+}
+
+.assessor-icon {
+  font-size: 20px;
+}
+
+/* hide labels when collapsed */
+.assessor-sidebar.collapsed .assessor-label {
+  display: none;
+}
+
+/* logout */
+.assessor-logout {
+  margin-top: auto;
+  margin-bottom: 18px;
+  background: #d9534f;
+  color: white;
+  border: none;
+  padding: 8px 10px;
+  border-radius: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* tooltips for collapsed */
+.assessor-sidebar.collapsed .assessor-menu li[title]::after {
+  content: attr(title);
+  position: absolute;
+  left: 85px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #0f172a;
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+  z-index: 4000;
+}
+
+.assessor-sidebar.collapsed .assessor-menu li:hover::after {
+  opacity: 1;
+}

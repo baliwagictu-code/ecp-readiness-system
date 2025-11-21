@@ -19,7 +19,7 @@ export default function MainLayout() {
       {/* Header */}
       <Header collapsed={collapsed} />
 
-      {/* Main Content Wrapper */}
+      {/* Content */}
       <div className={`main-content ${collapsed ? "collapsed" : ""}`}>
         <div className="content-area">
           <Outlet />

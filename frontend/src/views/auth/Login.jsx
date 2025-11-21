@@ -1,36 +1,55 @@
 import "./Login.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "react-toastify";
+
+// HARDCODED ACCOUNTS FOR NOW
+const USERS = {
+  "teacher@deped.gov.ph": {
+    password: "teacher123",
+    role: "teacher"
+  },
+  "admin@deped.gov.ph": {
+    password: "admin123",
+    role: "admin"
+  },
+  "assessor@deped.gov.ph": {
+    password: "assessor123",
+    role: "assessor"
+  }
+};
 
 export default function Login() {
   const navigate = useNavigate();
+
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
 
   function handleLogin(e) {
     e.preventDefault();
 
-    // Minimal validation
-    if (!email.includes("@")) {
-      toast.error("Please enter a valid email.");
+    const user = USERS[email];
+
+    // Check if email exists
+    if (!user) {
+      setError("Invalid email or password.");
       return;
     }
 
-    // Very simple role detection (placeholder for backend auth)
-    const isAdmin = email.toLowerCase().includes("admin");
-
-    // Save user session
-    localStorage.setItem("userEmail", email);
-    localStorage.setItem("role", isAdmin ? "admin" : "teacher");
-
-    toast.success("Welcome!");
-
-    // Redirect based on role
-    if (isAdmin) {
-      navigate("/admin/dashboard");
-    } else {
-      navigate("/dashboard");
+    // Check password
+    if (user.password !== password) {
+      setError("Invalid email or password.");
+      return;
     }
+
+    // Store login session
+    localStorage.setItem("userEmail", email);
+    localStorage.setItem("role", user.role);
+
+    // Redirect by role
+    if (user.role === "teacher") navigate("/dashboard");
+    if (user.role === "admin") navigate("/admin/dashboard");
+    if (user.role === "assessor") navigate("/assessor/dashboard");
   }
 
   return (
@@ -44,11 +63,20 @@ export default function Login() {
           <input
             type="email"
             className="login-input"
-            placeholder="Enter your DepEd email"
+            placeholder="Email address"
             required
-            value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+
+          <input
+            type="password"
+            className="login-input"
+            placeholder="Password"
+            required
+            onChange={(e) => setPassword(e.target.value)}
+          />
+
+          {error && <p className="login-error">{error}</p>}
 
           <button className="login-btn" type="submit">
             Login

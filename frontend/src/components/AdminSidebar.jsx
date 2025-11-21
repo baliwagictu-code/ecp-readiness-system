@@ -6,7 +6,9 @@ import {
   FiClipboard, 
   FiCheckCircle, 
   FiChevronLeft,
-  FiLogOut
+  FiLogOut,
+  FiFolder,
+  FiFileText
 } from "react-icons/fi";
 import { useState } from "react";
 import ConfirmModal from "./ConfirmModal";
@@ -44,6 +46,25 @@ export default function AdminSidebar({ collapsed, setCollapsed }) {
           <Link to="/admin/approvals" className="menu-link">
             <FiCheckCircle className="icon" />
             {!collapsed && <span className="label">Approvals</span>}
+          </Link>
+        </li>
+
+        <li className={location.pathname === "/admin/documents" ? "active" : ""}
+          title="Required Documents"
+        >
+          <Link to="/admin/documents" className="menu-link">
+            <FiFolder className="icon" />
+            {!collapsed && <span className="label">Documents</span>}
+          </Link>
+        </li>
+
+        <li
+          className={location.pathname === "/admin/ier" ? "active" : ""}
+          title="IER Report"
+        >
+          <Link to="/admin/ier" className="menu-link">
+            <FiFileText className="icon" />
+            {!collapsed && <span className="label">IER</span>}
           </Link>
         </li>
 

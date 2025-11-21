@@ -1,0 +1,32 @@
+.rating-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:8px 0;
+  border-bottom:1px dashed #eee;
+}
+
+.rating-label { 
+    flex:1; 
+    margin-right:20px; 
+    color:#333; 
+}
+
+.rating-scale { 
+    display:flex; 
+    gap:8px; 
+}
+
+.rate-btn {
+  padding:6px 8px;
+  border-radius:6px;
+  background:#f3f6fb;
+  border:1px solid #e2e8f0;
+  cursor:pointer;
+}
+
+.rate-btn.active { 
+    background:#1e4c8a; 
+    color:white; 
+    border-color:transparent; 
+}

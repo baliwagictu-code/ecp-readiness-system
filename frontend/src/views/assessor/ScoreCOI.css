@@ -1,0 +1,82 @@
+.scorecoi-container {
+  padding: 20px;
+  animation: fadeIn 0.3s ease;
+}
+
+.scorecoi-subtitle {
+  color: #666;
+  margin-bottom: 20px;
+}
+
+/* FILTERS */
+.scorecoi-filters {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.filter-input {
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+/* TEACHER LIST */
+.scorecoi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.scorecoi-card {
+  background: white;
+  padding: 18px;
+  border-radius: 10px;
+  display: flex;
+  justify-content: space-between;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+  align-items: center;
+}
+
+.scorecoi-info h3 {
+  margin: 0;
+}
+
+.school {
+  color: #666;
+  font-size: 13px;
+}
+
+/* BUTTONS */
+.score-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.score-btn {
+  padding: 8px 16px;
+  background: #1e4c8a;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.score-btn:hover {
+  background: #163a6a;
+}
+
+.done-btn {
+  padding: 8px 16px;
+  background: #a1a1a1;
+  color: white;
+  border: none;
+  border-radius: 6px;
+}
+
+/* Animation */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
