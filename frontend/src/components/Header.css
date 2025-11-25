@@ -60,6 +60,12 @@
   background: #c92d39;
 }
 
+/* Assessor badge color */
+.role-badge.assessor {
+  background: #0f7e3a; /* green shade */
+}
+
+
 /* Username text */
 .user-name {
   font-size: 14px;

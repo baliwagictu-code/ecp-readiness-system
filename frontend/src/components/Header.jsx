@@ -8,17 +8,25 @@ export default function Header({ collapsed }) {
   const role = localStorage.getItem("role") || "teacher";
 
   const userName = email.split("@")[0].replace(".", " ").toUpperCase();
-  const roleLabel = role === "admin" ? "Administrator" : "Teacher";
+
+  // Proper role labels
+  const roleLabels = {
+    teacher: "Teacher",
+    admin: "Administrator",
+    assessor: "Assessor",
+  };
+
+  const roleLabel = roleLabels[role] || "User";
 
   return (
     <header className={`header ${collapsed ? "collapsed" : ""}`}>
       
-      {/* Left side (space filler to align with sidebar) */}
+      {/* Left Title */}
       <div className="header-left">
         <h2 className="header-title">ECP Readiness System</h2>
       </div>
 
-      {/* Right side */}
+      {/* Right Section */}
       <div className="header-right">
 
         {/* Role Badge */}
@@ -31,7 +39,7 @@ export default function Header({ collapsed }) {
           {userName}
         </span>
 
-        {/* Avatar dropdown */}
+        {/* Avatar / Dropdown */}
         <div className="avatar-wrapper">
           <div className="avatar-circle">
             {userName.charAt(0)}
@@ -41,10 +49,12 @@ export default function Header({ collapsed }) {
             <button onClick={() => navigate("/profile")}>
               Profile
             </button>
-            <button onClick={() => {
-              localStorage.clear();
-              navigate("/");
-            }}>
+            <button
+              onClick={() => {
+                localStorage.clear();
+                navigate("/");
+              }}
+            >
               Logout
             </button>
           </div>

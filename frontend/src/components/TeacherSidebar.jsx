@@ -97,9 +97,13 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
       </ul>
 
       {/* Logout */}
-      <button className="logout-btn" onClick={() => setLogoutModal(true)}>
+      <button 
+        title="Logout"
+        className="logout-btn"
+        onClick={() => navigate("/")}
+      >
         <FiLogOut className="icon" />
-        {!collapsed && <span>Logout</span>}
+        {!collapsed && <span className="label">Logout</span>}
       </button>
 
       <ConfirmModal
