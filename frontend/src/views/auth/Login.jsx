@@ -1,22 +1,8 @@
 import "./Login.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 
-// HARDCODED ACCOUNTS FOR NOW
-const USERS = {
-  "teacher@deped.gov.ph": {
-    password: "teacher123",
-    role: "teacher"
-  },
-  "admin@deped.gov.ph": {
-    password: "admin123",
-    role: "admin"
-  },
-  "assessor@deped.gov.ph": {
-    password: "assessor123",
-    role: "assessor"
-  }
-};
 
 export default function Login() {
   const navigate = useNavigate();
@@ -25,32 +11,31 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
+    setError("");
 
-    const user = USERS[email];
+    try {
+      const res = await axios.post("http://localhost:5000/api/auth/login", {
+        email,
+        password
+      });
 
-    // Check if email exists
-    if (!user) {
-      setError("Invalid email or password.");
-      return;
+      // Save logged-in session
+      localStorage.setItem("userEmail", email);
+      localStorage.setItem("role", res.data.role);
+      localStorage.setItem("token", res.data.token);
+
+      // Redirect based on role
+      if (res.data.role === "teacher") navigate("/dashboard");
+      if (res.data.role === "admin") navigate("/admin/dashboard");
+      if (res.data.role === "assessor") navigate("/assessor/dashboard");
+
+    } catch (err) {
+      setError(err.response?.data?.message || "Invalid email or password.");
     }
-
-    // Check password
-    if (user.password !== password) {
-      setError("Invalid email or password.");
-      return;
-    }
-
-    // Store login session
-    localStorage.setItem("userEmail", email);
-    localStorage.setItem("role", user.role);
-
-    // Redirect by role
-    if (user.role === "teacher") navigate("/dashboard");
-    if (user.role === "admin") navigate("/admin/dashboard");
-    if (user.role === "assessor") navigate("/assessor/dashboard");
   }
+
 
   return (
     <div className="login-container">
