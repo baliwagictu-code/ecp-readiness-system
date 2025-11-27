@@ -9,7 +9,7 @@ exports.login = async ({ email, password }) => {
     throw new Error("User not found");
   }
 
-  const isMatch = await bcrypt.compare(password, user.password);
+  const isMatch = await bcrypt.compare(password, user.passwordHash);
 
   if (!isMatch) {
     throw new Error("Invalid password");
@@ -19,7 +19,7 @@ exports.login = async ({ email, password }) => {
     {
       id: user.id,
       email: user.email,
-      role: user.role
+      role: user.roleId
     },
     process.env.JWT_SECRET,
     { expiresIn: "1d" }
@@ -28,6 +28,6 @@ exports.login = async ({ email, password }) => {
   return {
     message: "Login successful",
     token,
-    role: user.role
+    role: user.roleId
   };
 };

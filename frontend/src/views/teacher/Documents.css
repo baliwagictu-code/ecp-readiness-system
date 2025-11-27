@@ -1,57 +1,68 @@
+/* ===========================
+   CONTAINER
+=========================== */
 .documents-container {
-  padding: 20px;
+  padding: 25px;
   animation: fadeIn 0.3s ease;
+  font-family: "Poppins", sans-serif;
 }
 
 .documents-container h1 {
-  font-size: 26px;
+  font-size: 28px;
   color: #1e4c8a;
-  margin-bottom: 5px;
+  margin-bottom: 8px;
+  font-weight: 700;
 }
 
 .subtitle {
   color: #555;
   margin-bottom: 25px;
+  font-size: 15px;
 }
 
 /* ===========================
-   FORM
+   FORM CARD
 =========================== */
-
 .documents-form {
   background: white;
-  padding: 20px 25px;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-  max-width: 650px;
+  padding: 25px 28px;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+  max-width: 680px;
+  border: 1px solid #e7e7e7;
 }
 
+/* Label styling */
 .documents-form label {
   display: block;
   font-weight: 600;
   margin-bottom: 6px;
-  margin-top: 18px;
+  margin-top: 20px;
   color: #333;
+  font-size: 15px;
 }
 
+/* File input styling */
 .documents-form input[type="file"] {
   width: 100%;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid #ccc;
   border-radius: 10px;
   background: #fafafa;
   cursor: pointer;
+  font-size: 14px;
 }
 
-/* Make file input text readable */
+/* File upload button */
 .documents-form input[type="file"]::-webkit-file-upload-button {
   background: #1e4c8a;
   color: white;
-  padding: 8px 12px;
-  border-radius: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
   border: none;
   cursor: pointer;
-  margin-right: 10px;
+  margin-right: 12px;
+  transition: background 0.2s ease;
 }
 
 .documents-form input[type="file"]::-webkit-file-upload-button:hover {
@@ -61,17 +72,18 @@
 /* ===========================
    SUBMIT BUTTON
 =========================== */
-
 .submit-btn {
-  margin-top: 25px;
+  margin-top: 30px;
   width: 100%;
-  padding: 12px;
+  padding: 14px;
   background: #1e4c8a;
   color: white;
   border: none;
   border-radius: 10px;
-  font-size: 16px;
+  font-size: 17px;
+  font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s ease;
 }
 
 .submit-btn:hover {
@@ -81,18 +93,16 @@
 /* ===========================
    EMPTY STATE
 =========================== */
-
 .empty-state {
   color: #666;
   font-style: italic;
   text-align: center;
-  margin-top: 20px;
+  margin-top: 25px;
 }
 
 /* ===========================
    ANIMATION
 =========================== */
-
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }

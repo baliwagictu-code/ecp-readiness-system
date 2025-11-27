@@ -1,103 +1,174 @@
 import "./AdminDocuments.css";
-import { useState } from "react";
-import { toast } from "react-toastify";
-
-// Mock list for now — replace with backend later
-const mockTeachers = [
-  {
-    id: 1,
-    name: "Juan Dela Cruz",
-    documents: {
-      employment: true,
-      ratings: true,
-      rftp: true,
-      tor: false,
-      serviceRecord: true,
-      pds: false,
-    },
-  },
-  {
-    id: 2,
-    name: "Maria Santos",
-    documents: {
-      employment: true,
-      ratings: true,
-      rftp: true,
-      tor: true,
-      serviceRecord: true,
-      pds: true,
-    },
-  },
-];
+import { useState, useEffect } from "react";
+import axios from "axios";
 
 export default function AdminDocuments() {
-  const [teachers] = useState(mockTeachers);
+  const [teachers, setTeachers] = useState([]);
+  const [expanded, setExpanded] = useState({});
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
 
-  function approveIER(name) {
-    toast.success(`IER Approved for ${name}`);
+  useEffect(() => {
+    loadDocuments();
+  }, []);
+
+  async function loadDocuments() {
+    try {
+      const res = await axios.get("/api/admin/documents", {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+      });
+
+      console.log("RAW DOCS:", res.data);
+      const grouped = {};
+
+      res.data.forEach(doc => {
+        const tid = doc.teacherId;
+
+        if (!grouped[tid]) {
+          grouped[tid] = {
+            teacherId: tid,
+            email: doc.User.email,
+            documents: {},
+          };
+        }
+
+        grouped[tid].documents[doc.docType] = {
+          ...doc,
+          label: doc.DocumentType.label
+        };
+      });
+
+      setTeachers(Object.values(grouped));
+
+    } catch (err) {
+      console.error(err);
+    }
   }
+
+  function toggleExpand(id) {
+    setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  function getStatus(teacher) {
+    const docs = Object.values(teacher.documents);
+
+    if (docs.some(d => d.status === "pending")) return "pending";
+    if (docs.some(d => d.status === "rejected")) return "rejected";
+    if (docs.every(d => d.status === "approved")) return "approved";
+    return "incomplete";
+  }
+
+  const filteredTeachers = teachers.filter(t => {
+    const term = search.toLowerCase();
+    const match =
+      t.email.toLowerCase().includes(term) ||
+      t.teacherId.toString().includes(term);
+
+    if (!match) return false;
+
+    const status = getStatus(t);
+
+    if (filter === "all") return true;
+    if (filter === "pending" && status === "pending") return true;
+    if (filter === "approved" && status === "approved") return true;
+    if (filter === "rejected" && status === "rejected") return true;
+    if (filter === "incomplete" && status === "incomplete") return true;
+
+    return false;
+  });
 
   return (
     <div className="admin-docs-container">
 
       <h1>Document Review</h1>
-      <p className="subtitle">Check submitted documents and generate IER</p>
+      <p className="subtitle">Review submissions and approve documents</p>
 
-      <div className="teacher-doc-list">
-        {teachers.map((t) => (
-          <div key={t.id} className="teacher-doc-card">
+      {/* Search & Filters */}
+      <div className="admin-controls">
+        <input
+          type="text"
+          className="search-input"
+          placeholder="Search by name or ID..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
 
-            <h3>{t.name}</h3>
-
-            <table className="doc-table">
-              <tbody>
-                {Object.entries(t.documents).map(([key, value]) => (
-                  <tr key={key}>
-                    <td>{formatLabel(key)}</td>
-
-                    <td>
-                      {value ? (
-                        <span className="doc-status success">Submitted</span>
-                      ) : (
-                        <span className="doc-status missing">Missing</span>
-                      )}
-                    </td>
-
-                    <td>
-                      {value && (
-                        <button className="view-btn">
-                          View
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
+        <div className="filters">
+          {["all", "pending", "approved", "rejected", "incomplete"].map(f => (
             <button
-              className="approve-ier-btn"
-              onClick={() => approveIER(t.name)}
-              disabled={!allComplete(t.documents)}
+              key={f}
+              className={`filter-btn ${filter === f ? "active" : ""}`}
+              onClick={() => setFilter(f)}
             >
-              Generate & Approve IER
+              {f.charAt(0).toUpperCase() + f.slice(1)}
             </button>
-
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
+      {/* Teacher Cards */}
+      <div className="teacher-doc-list">
+        {filteredTeachers.map(t => {
+          const status = getStatus(t);
+
+          return (
+            <div key={t.teacherId} className="teacher-collapse-card">
+
+              {/* Header */}
+              <div className="teacher-header" onClick={() => toggleExpand(t.teacherId)}>
+                <div>
+                  <h3>{t.email.split("@")[0].replace(".", " ").toUpperCase()}</h3>
+                  <p className="teacher-id">Teacher ID: {t.teacherId}</p>
+                </div>
+
+                <span className={`status-badge ${status}`}>
+                  {status.toUpperCase()}
+                </span>
+              </div>
+
+              {/* Body */}
+              {expanded[t.teacherId] && (
+                <div className="teacher-body">
+                  {Object.values(t.documents).map(d => (
+                    <div key={d.id} className="doc-row">
+                      <p>{d.label}</p>
+
+                      <span className={`doc-status ${d.status}`}>
+                        {d.status.toUpperCase()}
+                      </span>
+
+                      <div className="doc-actions">
+                        <button
+                          className="doc-btn view-btn"
+                          onClick={() => window.open(d.driveLink, "_blank")}
+                        >
+                          View
+                        </button>
+
+                        <button
+                          className="doc-btn approve-btn"
+                          onClick={() => approveDoc(d.id)}
+                        >
+                          Approve
+                        </button>
+
+                        <button
+                          className="doc-btn reject-btn"
+                          onClick={() => rejectDoc(d.id)}
+                        >
+                          Reject
+                        </button>
+                      </div>
+
+                    </div>
+                  ))}
+                </div>
+              )}
+
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
-}
-
-// Helper functions
-function allComplete(docs) {
-  return Object.values(docs).every((v) => v === true);
-}
-
-function formatLabel(str) {
-  return str
-    .replace(/([A-Z])/g, " $1")
-    .replace(/^./, (s) => s.toUpperCase());
 }

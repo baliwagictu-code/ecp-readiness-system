@@ -13,6 +13,11 @@ app.use("/api/auth", authRoutes);
 const protectedRoutes = require("./src/routes/protected.routes");
 app.use("/api/protected", protectedRoutes);
 
+const teacherDocsRoutes = require("./src/routes/teacherdocs.routes");
+app.use("/api", teacherDocsRoutes);
+
+const docTypeRoutes = require("./src/routes/documenttypes.routes");
+app.use("/api", docTypeRoutes);
 
 // Start server
 app.listen(process.env.PORT, () => {

@@ -4,15 +4,28 @@ const { Model } = require("sequelize");
 module.exports = (sequelize, DataTypes) => {
   class User extends Model {
     static associate(models) {
-      // no associations for now
+      // A user (teacher) has many submitted documents
+      User.hasMany(models.TeacherDocument, {
+        foreignKey: "teacherId",
+      });
     }
   }
 
   User.init(
     {
-      email: DataTypes.STRING,
-      password: DataTypes.STRING,
-      role: DataTypes.STRING
+      email: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        unique: true,
+      },
+      passwordHash: {
+        type: DataTypes.STRING,
+        allowNull: false,
+      },
+      roleId: {
+        type: DataTypes.STRING,  // 'admin', 'teacher', 'assessor'
+        allowNull: false,
+      }
     },
     {
       sequelize,
