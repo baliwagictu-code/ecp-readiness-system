@@ -28,6 +28,10 @@ exports.login = async ({ email, password }) => {
   return {
     message: "Login successful",
     token,
-    role: user.roleId
+    user: {
+      id: user.id,
+      email: user.email,
+      role: user.roleId
+    }
   };
 };

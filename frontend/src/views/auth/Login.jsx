@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
-
 export default function Login() {
   const navigate = useNavigate();
 
@@ -21,26 +20,28 @@ export default function Login() {
         password
       });
 
-      // Save logged-in session
-      localStorage.setItem("userEmail", email);
-      localStorage.setItem("role", res.data.role);
+      const user = res.data.user;
+
+      // Save session data
+      localStorage.setItem("userEmail", user.email);
+      localStorage.setItem("userId", user.id);     // ⭐ critical
+      localStorage.setItem("role", user.role);
       localStorage.setItem("token", res.data.token);
 
       // Redirect based on role
-      if (res.data.role === "teacher") navigate("/dashboard");
-      if (res.data.role === "admin") navigate("/admin/dashboard");
-      if (res.data.role === "assessor") navigate("/assessor/dashboard");
+      if (user.role === "teacher") navigate("/dashboard");
+      if (user.role === "admin") navigate("/admin/dashboard");
+      if (user.role === "assessor") navigate("/assessor/dashboard");
 
     } catch (err) {
+      console.log(err);
       setError(err.response?.data?.message || "Invalid email or password.");
     }
   }
 
-
   return (
     <div className="login-container">
       <div className="login-box">
-
         <h1 className="login-title">ECP Readiness System</h1>
         <p className="login-subtitle">Teacher Promotion Readiness Portal</p>
 
@@ -63,9 +64,7 @@ export default function Login() {
 
           {error && <p className="login-error">{error}</p>}
 
-          <button className="login-btn" type="submit">
-            Login
-          </button>
+          <button className="login-btn" type="submit">Login</button>
         </form>
 
         <p className="login-footer">© DepEd 2025</p>

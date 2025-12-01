@@ -63,7 +63,7 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
           </Link>
         </li>
 
-        <li className={location.pathname === "/documents" ? "active" : ""}>
+        <li title="Documents" className={location.pathname === "/documents" ? "active" : ""}>
           <Link to="/documents" className="menu-link" title="Documents">
             <FiFileText className="icon" />
             {!collapsed && <span className="label">Documents</span>}

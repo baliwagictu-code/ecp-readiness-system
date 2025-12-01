@@ -77,6 +77,35 @@ export default function AdminDocuments() {
     return false;
   });
 
+  async function approveDoc(id) {
+    try {
+      await axios.put(`/api/admin/documents/${id}/approve`, {}, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+      });
+
+      // Refresh the list after approving
+      loadDocuments();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function rejectDoc(id) {
+    try {
+      await axios.put(`/api/admin/documents/${id}/reject`, {
+        adminFeedback: "Rejected by admin"
+      }, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+      });
+
+      // Refresh the list after rejecting
+      loadDocuments();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+
   return (
     <div className="admin-docs-container">
 
