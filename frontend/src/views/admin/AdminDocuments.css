@@ -220,3 +220,16 @@
 .doc-actions .view-btn:hover    { background: #218838 !important; }
 .doc-actions .approve-btn:hover { background: #163a6a !important; }
 .doc-actions .reject-btn:hover  { background: #c9302c !important; }
+
+.ipcrf-divider {
+  border: none;
+  border-top: 1px solid #ccc;
+  margin: 15px 0;
+  opacity: 0.5;
+}
+
+.empty-ipcrf {
+  color: #666;
+  margin-left: 8px;
+  font-style: italic;
+}

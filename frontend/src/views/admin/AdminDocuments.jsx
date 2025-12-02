@@ -14,13 +14,21 @@ export default function AdminDocuments() {
 
   async function loadDocuments() {
     try {
+      // Fetch regular teacher documents
       const res = await axios.get("/api/admin/documents", {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       });
 
-      console.log("RAW DOCS:", res.data);
+      // Fetch IPCRF records
+      const ipRes = await axios.get("/api/ipcrf/admin/all", {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+      });
+
+      const ipcrfRecords = ipRes.data || [];
+
       const grouped = {};
 
+      // Group regular documents
       res.data.forEach(doc => {
         const tid = doc.teacherId;
 
@@ -29,6 +37,7 @@ export default function AdminDocuments() {
             teacherId: tid,
             email: doc.User.email,
             documents: {},
+            ipcrf: []
           };
         }
 
@@ -36,6 +45,20 @@ export default function AdminDocuments() {
           ...doc,
           label: doc.DocumentType.label
         };
+      });
+
+      // Add IPCRF into each teacher’s record
+      ipcrfRecords.forEach(ip => {
+        const tid = ip.teacher_id;
+        if (!grouped[tid]) {
+          grouped[tid] = {
+            teacherId: tid,
+            email: ip.email,
+            documents: {},
+            ipcrf: []
+          };
+        }
+        grouped[tid].ipcrf.push(ip);
       });
 
       setTeachers(Object.values(grouped));
@@ -51,39 +74,51 @@ export default function AdminDocuments() {
 
   function getStatus(teacher) {
     const docs = Object.values(teacher.documents);
+    const ip = teacher.ipcrf;
 
-    if (docs.some(d => d.status === "pending")) return "pending";
-    if (docs.some(d => d.status === "rejected")) return "rejected";
-    if (docs.every(d => d.status === "approved")) return "approved";
+    if (docs.some(d => d.status === "pending") || ip.some(r => r.status === "pending"))
+      return "pending";
+
+    if (docs.some(d => d.status === "rejected") || ip.some(r => r.status === "rejected"))
+      return "rejected";
+
+    if (docs.length > 0 && docs.every(d => d.status === "approved") &&
+        ip.length > 0 && ip.every(r => r.status === "approved"))
+      return "approved";
+
     return "incomplete";
   }
 
-  const filteredTeachers = teachers.filter(t => {
-    const term = search.toLowerCase();
-    const match =
-      t.email.toLowerCase().includes(term) ||
-      t.teacherId.toString().includes(term);
+  async function approveIPCRF(id) {
+    try {
+      await axios.put(`/api/ipcrf/${id}/approve`, {}, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+      });
+      loadDocuments();
+    } catch (err) {
+      console.error(err);
+    }
+  }
 
-    if (!match) return false;
+  async function rejectIPCRF(id) {
+    const notes = prompt("Enter rejection notes:");
+    if (!notes) return;
 
-    const status = getStatus(t);
-
-    if (filter === "all") return true;
-    if (filter === "pending" && status === "pending") return true;
-    if (filter === "approved" && status === "approved") return true;
-    if (filter === "rejected" && status === "rejected") return true;
-    if (filter === "incomplete" && status === "incomplete") return true;
-
-    return false;
-  });
+    try {
+      await axios.put(`/api/ipcrf/${id}/reject`, { admin_notes: notes }, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+      });
+      loadDocuments();
+    } catch (err) {
+      console.error(err);
+    }
+  }
 
   async function approveDoc(id) {
     try {
       await axios.put(`/api/admin/documents/${id}/approve`, {}, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       });
-
-      // Refresh the list after approving
       loadDocuments();
     } catch (err) {
       console.error(err);
@@ -91,24 +126,30 @@ export default function AdminDocuments() {
   }
 
   async function rejectDoc(id) {
+    const notes = prompt("Enter rejection message:");
+    if (!notes) return;
+
     try {
-      await axios.put(`/api/admin/documents/${id}/reject`, {
-        adminFeedback: "Rejected by admin"
-      }, {
+      await axios.put(`/api/admin/documents/${id}/reject`, { adminFeedback: notes }, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       });
-
-      // Refresh the list after rejecting
       loadDocuments();
     } catch (err) {
       console.error(err);
     }
   }
 
+  const filteredTeachers = teachers.filter(t => {
+    const match = t.email.toLowerCase().includes(search.toLowerCase());
+    if (!match) return false;
+
+    const status = getStatus(t);
+    if (filter === "all") return true;
+    return status === filter;
+  });
 
   return (
     <div className="admin-docs-container">
-
       <h1>Document Review</h1>
       <p className="subtitle">Review submissions and approve documents</p>
 
@@ -117,7 +158,7 @@ export default function AdminDocuments() {
         <input
           type="text"
           className="search-input"
-          placeholder="Search by name or ID..."
+          placeholder="Search by email..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -129,35 +170,30 @@ export default function AdminDocuments() {
               className={`filter-btn ${filter === f ? "active" : ""}`}
               onClick={() => setFilter(f)}
             >
-              {f.charAt(0).toUpperCase() + f.slice(1)}
+              {f.toUpperCase()}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Teacher Cards */}
+      {/* Teacher cards */}
       <div className="teacher-doc-list">
         {filteredTeachers.map(t => {
           const status = getStatus(t);
 
           return (
             <div key={t.teacherId} className="teacher-collapse-card">
-
-              {/* Header */}
               <div className="teacher-header" onClick={() => toggleExpand(t.teacherId)}>
                 <div>
-                  <h3>{t.email.split("@")[0].replace(".", " ").toUpperCase()}</h3>
+                  <h3>{t.email}</h3>
                   <p className="teacher-id">Teacher ID: {t.teacherId}</p>
                 </div>
-
-                <span className={`status-badge ${status}`}>
-                  {status.toUpperCase()}
-                </span>
+                <span className={`status-badge ${status}`}>{status.toUpperCase()}</span>
               </div>
 
-              {/* Body */}
               {expanded[t.teacherId] && (
                 <div className="teacher-body">
+                  {/* Regular documents */}
                   {Object.values(t.documents).map(d => (
                     <div key={d.id} className="doc-row">
                       <p>{d.label}</p>
@@ -167,33 +203,70 @@ export default function AdminDocuments() {
                       </span>
 
                       <div className="doc-actions">
-                        <button
-                          className="doc-btn view-btn"
-                          onClick={() => window.open(d.driveLink, "_blank")}
-                        >
+                        <button className="doc-btn view-btn"
+                          onClick={() => window.open(d.driveLink, "_blank")}>
                           View
                         </button>
 
-                        <button
-                          className="doc-btn approve-btn"
-                          onClick={() => approveDoc(d.id)}
-                        >
+                        <button className="doc-btn approve-btn" onClick={() => approveDoc(d.id)}>
                           Approve
                         </button>
 
-                        <button
-                          className="doc-btn reject-btn"
-                          onClick={() => rejectDoc(d.id)}
-                        >
+                        <button className="doc-btn reject-btn" onClick={() => rejectDoc(d.id)}>
                           Reject
                         </button>
                       </div>
-
                     </div>
                   ))}
+
+                  <hr className="ipcrf-divider" />
+
+                  {/* IPCRF Section */}
+                  <h4>IPCRF Records</h4>
+
+                  {(t.ipcrf.length === 0) ? (
+                    <p className="empty-ipcrf">No IPCRF submitted.</p>
+                  ) : (
+                    t.ipcrf.map(ip => (
+                      <div key={ip.id} className="doc-row">
+                        <p>
+                          IPCRF {ip.year} — Rating: {ip.rating}
+                        </p>
+
+                        <span className={`doc-status ${ip.status}`}>
+                          {ip.status.toUpperCase()}
+                        </span>
+
+                        <div className="doc-actions">
+                          <button
+                            className="doc-btn view-btn"
+                            onClick={() =>
+                              window.open(`http://localhost:5000/${ip.file_path}`, "_blank")
+                            }
+                          >
+                            View
+                          </button>
+
+                          <button
+                            className="doc-btn approve-btn"
+                            onClick={() => approveIPCRF(ip.id)}
+                          >
+                            Approve
+                          </button>
+
+                          <button
+                            className="doc-btn reject-btn"
+                            onClick={() => rejectIPCRF(ip.id)}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+
                 </div>
               )}
-
             </div>
           );
         })}

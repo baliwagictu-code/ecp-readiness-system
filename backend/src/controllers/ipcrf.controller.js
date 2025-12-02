@@ -2,30 +2,32 @@ const db = require("../db");
 
 exports.uploadIPCRF = async (req, res) => {
   try {
-    const { teacher_id, year, rating, notes } = req.body;
+    const teacher_id = req.query.teacher_id;
+    const { year, rating, notes } = req.body;
 
+    if (!teacher_id) {
+      return res.status(400).json({ message: "Missing teacher_id" });
+    }
     if (!req.file) {
       return res.status(400).json({ message: "File upload failed." });
     }
 
     const filePath = req.file.path;
+    const status = "pending";
 
     const query = `
-      INSERT INTO ipcrf (teacher_id, year, rating, notes, file_path)
-      VALUES ($1, $2, $3, $4, $5)
+      INSERT INTO ipcrf (teacher_id, year, rating, notes, file_path, status, admin_notes)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING *;
     `;
 
-    const values = [teacher_id, year, rating, notes, filePath];
+    const values = [teacher_id, year, rating, notes, filePath, status, null];
     const result = await db.query(query, values);
 
-    res.status(201).json({
-      message: "IPCRF uploaded successfully",
-      record: result.rows[0],
-    });
+    res.status(201).json({ message: "IPCRF uploaded", record: result.rows[0] });
 
   } catch (err) {
-    console.error("Upload error:", err);
+    console.error("Upload IPCRF Error:", err);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -41,7 +43,77 @@ exports.getTeacherIPCRF = async (req, res) => {
 
     res.json(result.rows);
   } catch (err) {
-    console.error("Fetch error:", err);
+    console.error("Fetch IPCRF Error:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getAllIPCRFRecords = async (req, res) => {
+  try {
+    const result = await db.query(`
+      SELECT ipcrf.*, users.email 
+      FROM ipcrf
+      JOIN "Users" users ON users.id = ipcrf.teacher_id
+      ORDER BY year DESC;
+    `);
+
+    res.json(result.rows);
+  } catch (err) {
+    console.error("Fetch All IPCRF Error:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.approveIPCRF = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await db.query(
+      `
+      UPDATE ipcrf
+      SET status = 'approved', admin_notes = NULL
+      WHERE id = $1
+      RETURNING *;
+      `,
+      [id]
+    );
+
+    if (!result.rows.length)
+      return res.status(404).json({ message: "Not found" });
+
+    res.json({ message: "IPCRF approved", record: result.rows[0] });
+
+  } catch (err) {
+    console.error("Approve IPCRF Error:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.rejectIPCRF = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { admin_notes } = req.body;
+
+    if (!admin_notes)
+      return res.status(400).json({ message: "Admin notes required." });
+
+    const result = await db.query(
+      `
+      UPDATE ipcrf
+      SET status = 'rejected', admin_notes = $2
+      WHERE id = $1
+      RETURNING *;
+      `,
+      [id, admin_notes]
+    );
+
+    if (!result.rows.length)
+      return res.status(404).json({ message: "Not found" });
+
+    res.json({ message: "IPCRF rejected", record: result.rows[0] });
+
+  } catch (err) {
+    console.error("Reject IPCRF Error:", err);
     res.status(500).json({ message: "Server error" });
   }
 };

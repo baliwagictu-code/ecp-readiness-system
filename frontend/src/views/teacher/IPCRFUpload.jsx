@@ -1,5 +1,6 @@
 import "./IPCRFUpload.css";
 import { useState, useEffect } from "react";
+import axios from "axios";
 import { toast } from "react-toastify";
 
 export default function IPCRFUpload() {
@@ -11,64 +12,75 @@ export default function IPCRFUpload() {
 
   const teacherId = localStorage.getItem("userId");
 
+  // Load IPCRF Records
   useEffect(() => {
-    if (!teacherId) {
-      console.warn("No teacher ID found. Cannot fetch IPCRF.");
-      return;
+    loadRecords();
+  }, []);
+
+  async function loadRecords() {
+    if (!teacherId) return;
+
+    try {
+      const res = await axios.get(
+        `http://localhost:5000/api/ipcrf/teacher/${teacherId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`
+          }
+        }
+      );
+
+      setRecords(res.data || []);
+    } catch (err) {
+      console.error("Fetch error:", err);
+      setRecords([]);
     }
+  }
 
-    fetch(`http://localhost:5000/api/ipcrf/${teacherId}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) setRecords(data);
-        else setRecords([]);
-      })
-      .catch(() => setRecords([]));
-  }, [teacherId]);
-
+  // Handle Upload
   async function handleSubmit(e) {
     e.preventDefault();
 
-    if (!file) return toast.error("Please upload a file.");
-    if (!rating) return toast.error("Please enter a rating.");
-    if (!year) return toast.error("Please select a year.");
+    if (!teacherId) {
+      toast.error("Teacher ID missing. Please log in again.");
+      return;
+    }
 
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("rating", rating);
-    formData.append("year", year);
-    formData.append("notes", notes);
-    formData.append("teacher_id", teacherId);
+    if (!file) return toast.error("Please upload a PDF file.");
+    if (!rating) return toast.error("Please enter a rating.");
+    if (!year) return toast.error("Please select a school year.");
 
     try {
-      const res = await fetch("http://localhost:5000/api/ipcrf/upload", {
-        method: "POST",
-        body: formData,
-      });
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("rating", rating);
+      formData.append("year", year);
+      formData.append("notes", notes);
 
-      const data = await res.json();
+      await axios.post(
+        `http://localhost:5000/api/ipcrf/upload?teacher_id=${teacherId}`,
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+            Authorization: `Bearer ${localStorage.getItem("token")}`
+          },
+        }
+      );
 
-      if (res.ok) {
-        toast.success("IPCRF uploaded successfully!");
-        setRecords((prev) => [data.record, ...prev]);
-        setFile(null);
-        setRating("");
-        setYear("");
-        setNotes("");
-      } else {
-        toast.error(data.message || "Upload failed.");
-      }
+      toast.success("IPCRF uploaded successfully!");
+      loadRecords(); // Refresh table
+
     } catch (err) {
-      toast.error("Server error. Try again later.");
+      console.error(err);
+      toast.error("Upload failed.");
     }
   }
 
   return (
     <div className="ipcrf-container">
       <h1>IPCRF Upload</h1>
-      <p className="ipcrf-subtitle">
-        Upload your IPCRF form and record your rating for tracking.
-      </p>
+      <p className="ipcrf-subtitle">Upload your IPCRF form and record your rating for tracking.</p>
 
       <form className="ipcrf-form" onSubmit={handleSubmit}>
         <label>School Year</label>
@@ -132,19 +144,21 @@ export default function IPCRFUpload() {
         </thead>
 
         <tbody>
-          {(records || []).length === 0 ? (
+          {records.length === 0 ? (
             <tr>
-              <td colSpan="3" className="empty-state">
-                No IPCRF records yet.
-              </td>
+              <td colSpan="3" className="empty-state">No IPCRF records yet.</td>
             </tr>
           ) : (
-            records.map((rec) => (
-              <tr key={rec.id}>
+            records.map((rec, index) => (
+              <tr key={index}>
                 <td>{rec.year}</td>
                 <td>{rec.rating}</td>
                 <td>
-                  <a href={`http://localhost:5000/${rec.file_path}`} target="_blank">
+                  <a
+                    href={`http://localhost:5000/${rec.file_path}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     View
                   </a>
                 </td>
