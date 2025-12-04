@@ -1,115 +1,121 @@
 // src/views/assessor/AssessTeacher.jsx
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import RatingRow from "../../components/RatingRow";
 import "./AssessTeacher.css";
 import { toast } from "react-toastify";
-import { useParams, useNavigate } from "react-router-dom";
-
-// minimal indicator lists (you can expand)
-const COI_INDICATORS = [
-  { key: "coi1", label: "Lesson delivery & clarity" },
-  { key: "coi2", label: "Classroom management" },
-  { key: "coi3", label: "Use of assessment & feedback" }
-];
-
-const NCOI_INDICATORS = [
-  { key: "ncoi1", label: "Lesson planning & preparation" },
-  { key: "ncoi2", label: "Professional growth & reflection" },
-  { key: "ncoi3", label: "Community engagement" }
-];
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import axios from "axios";
 
 export default function AssessTeacher() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  // initial state
-  const [coi, setCoi] = useState({});
-  const [ncoi, setNcoi] = useState({});
+  const type = searchParams.get("type");
+  const [position, setPosition] = useState("");
+  const [teacherName, setTeacherName] = useState("");
+  const [indicators, setIndicators] = useState([]);
+
+  const [scores, setScores] = useState({});
   const [comments, setComments] = useState("");
-  const [evidence, setEvidence] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
 
-  function updateCoi(key, value) {
-    setCoi(prev => ({ ...prev, [key]: value }));
+  useEffect(() => {
+    loadAssignment();
+  }, []);
+
+  async function loadAssignment() {
+    try {
+      const token = localStorage.getItem("token");
+
+      const res = await axios.get(
+        `http://localhost:5000/api/assessments/assignment/${id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      const pos = res.data.position_applied;
+      const teacher = res.data.teacher_email;
+
+      setPosition(pos);
+      setTeacherName(teacher);
+
+      loadIndicators(pos);
+
+    } catch (err) {
+      toast.error("Failed to load assignment.");
+    }
   }
-  function updateNcoi(key, value) {
-    setNcoi(prev => ({ ...prev, [key]: value }));
+
+  async function loadIndicators(pos) {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await axios.get(
+        `http://localhost:5000/api/assessments/indicators?position=${encodeURIComponent(
+          pos
+        )}&type=${type}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      setIndicators(res.data);
+
+    } catch (err) {
+      toast.error("Failed to load indicators.");
+    }
+  }
+
+  function updateScore(code, value) {
+    setScores(prev => ({ ...prev, [code]: value }));
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setSubmitting(true);
 
-    // Basic validation: ensure at least one score present
-    const hasCoi = Object.keys(coi).length === COI_INDICATORS.length;
-    const hasNcoi = Object.keys(ncoi).length === NCOI_INDICATORS.length;
-
-    if (!hasCoi || !hasNcoi) {
-      toast.error("Please score all indicators before submitting.");
-      setSubmitting(false);
-      return;
-    }
-
-    // Mock API payload
     const payload = {
-      teacherId: id,
-      coi,
-      ncoi,
-      comments,
-      // evidence file handling should be via form-data in real API
+      scores: indicators.map(ind => ({
+        indicator_key: ind.indicator_code,
+        indicator_label: ind.indicator_label,
+        score: scores[ind.indicator_code] || 0
+      })),
+      comments
     };
 
-    console.log("ASSESSMENT SUBMIT", payload);
-    toast.success("Assessment submitted (mock).");
+    try {
+      await axios.post(
+        `http://localhost:5000/api/assessments/assignment/${id}/observation/submit`,
+        payload,
+        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+      );
 
-    // Simulate redirect
-    setTimeout(() => {
-      setSubmitting(false);
+      toast.success("Assessment submitted!");
       navigate("/assessor/dashboard");
-    }, 800);
+
+    } catch (err) {
+      toast.error("Submission failed.");
+    }
   }
 
   return (
     <div className="assess-page">
-      <h1>Assess Teacher</h1>
-      <p className="subtitle">Teacher ID: {id}</p>
+      <h1>Assessment — {type.toUpperCase()}</h1>
+      <p className="subtitle">Teacher: {teacherName}</p>
+      <p className="subtitle">Position Applied: {position}</p>
 
       <form className="assess-form" onSubmit={handleSubmit}>
-        <section>
-          <h3>Classroom Observable Indicators (COI)</h3>
-          {COI_INDICATORS.map(ind => (
-            <RatingRow
-              key={ind.key}
-              label={ind.label}
-              value={coi[ind.key] || 0}
-              onChange={(v) => updateCoi(ind.key, v)}
-            />
-          ))}
-        </section>
+        {indicators.map(ind => (
+          <RatingRow
+            key={ind.indicator_code}
+            label={`${ind.indicator_code} — ${ind.indicator_label}`}
+            value={scores[ind.indicator_code] || 0}
+            onChange={(v) => updateScore(ind.indicator_code, v)}
+          />
+        ))}
 
-        <section>
-          <h3>Non-Classroom Observable Indicators (NCOI)</h3>
-          {NCOI_INDICATORS.map(ind => (
-            <RatingRow
-              key={ind.key}
-              label={ind.label}
-              value={ncoi[ind.key] || 0}
-              onChange={(v) => updateNcoi(ind.key, v)}
-            />
-          ))}
-        </section>
+        <textarea
+          placeholder="Additional comments..."
+          value={comments}
+          onChange={(e) => setComments(e.target.value)}
+        />
 
-        <label>Evidence (optional)</label>
-        <input type="file" accept=".pdf,.jpg,.png" onChange={(e) => setEvidence(e.target.files[0])} />
-
-        <label>Comments (optional)</label>
-        <textarea value={comments} onChange={(e) => setComments(e.target.value)} placeholder="Notes about the lesson, evidence, or recommendation" />
-
-        <div style={{ marginTop: 12 }}>
-          <button className="save-btn" type="submit" disabled={submitting}>
-            {submitting ? "Submitting..." : "Submit Assessment"}
-          </button>
-        </div>
+        <button className="save-btn" type="submit">Submit Assessment</button>
       </form>
     </div>
   );

@@ -1,32 +1,17 @@
 .rating-row {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:8px 0;
-  border-bottom:1px dashed #eee;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fafafa;
+  padding: 12px;
+  border-radius: 6px;
 }
 
-.rating-label { 
-    flex:1; 
-    margin-right:20px; 
-    color:#333; 
+.rating-label {
+  width: 70%;
 }
 
-.rating-scale { 
-    display:flex; 
-    gap:8px; 
-}
-
-.rate-btn {
-  padding:6px 8px;
-  border-radius:6px;
-  background:#f3f6fb;
-  border:1px solid #e2e8f0;
-  cursor:pointer;
-}
-
-.rate-btn.active { 
-    background:#1e4c8a; 
-    color:white; 
-    border-color:transparent; 
+.rating-select {
+  padding: 8px;
+  border-radius: 6px;
 }

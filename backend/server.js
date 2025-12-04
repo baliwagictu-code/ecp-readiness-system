@@ -19,6 +19,16 @@ app.use("/api", require("./src/routes/documenttypes.routes"));
 // New IPCRF route
 app.use("/api/ipcrf", require("./src/routes/ipcrf.routes"));
 
+const assessmentsRoutes = require("./src/routes/assessments.routes");
+app.use("/api/assessments", assessmentsRoutes);
+
+const adminRoutes = require("./src/routes/admin.routes");
+app.use("/api/admin", adminRoutes);
+
+const usersRoutes = require("./src/routes/users.routes");
+app.use("/api/users", usersRoutes);
+
+
 app.listen(process.env.PORT, () => {
   console.log(`Server running on port ${process.env.PORT}`);
 });

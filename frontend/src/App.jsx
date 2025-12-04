@@ -31,14 +31,15 @@ import TeacherDetails from "./views/admin/TeacherDetails";
 import Approvals from "./views/admin/Approvals";
 import AdminDocuments from "./views/admin/AdminDocuments";
 import AdminIER from "./views/admin/AdminIER";
+import AssignTeachers from "./views/admin/AssignTeachers";
+import AdminAssessments from "./views/admin/AdminAssessments";
 
 // ASSESSOR PAGES
 import AssessorDashboard from "./views/assessor/AssessorDashboard";
-import AssignTeachers from "./views/assessor/AssignTeachers"; // NEW
 import AssessTeacher from "./views/assessor/AssessTeacher";
 import ScoreCOI from "./views/assessor/ScoreCOI";
 import AssessorReports from "./views/assessor/AssessorReports"; // NEW
-
+import AssignedTeachers from "./views/assessor/AssignedTeachers";
 function App() {
   return (
     <Router>
@@ -75,6 +76,8 @@ function App() {
               <Route path="approvals" element={<Approvals />} />
               <Route path="documents" element={<AdminDocuments />} />
               <Route path="ier" element={<AdminIER />} />
+              <Route path="assign-teachers" element={<AssignTeachers />} />
+              <Route path="assessments" element={<AdminAssessments />} />
             </Route>
           </Route>
 
@@ -82,16 +85,17 @@ function App() {
           <Route element={<ProtectedRoute allowedRoles={["assessor"]} />}>
             <Route path="/assessor" element={<AssessorLayout />}>
               <Route path="dashboard" element={<AssessorDashboard />} />
-              <Route path="teachers" element={<AssignTeachers />} />
+              <Route path="score" element={<ScoreCOI />} />
               <Route path="assess/:id" element={<AssessTeacher />} />
-              <Route path="score-coi/:id" element={<ScoreCOI />} />
               <Route path="reports" element={<AssessorReports />} />
+              <Route path="teachers" element={<AssignedTeachers />} />
             </Route>
           </Route>
 
         </Routes>
       </Suspense>
     </Router>
+
   );
 }
 

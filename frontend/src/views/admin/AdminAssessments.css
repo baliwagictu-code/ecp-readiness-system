@@ -1,0 +1,68 @@
+.admin-review-container {
+  padding: 24px;
+}
+
+.admin-review-container h1 {
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.subtitle {
+  color: #555;
+  margin-bottom: 20px;
+}
+
+.review-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.review-table th {
+  background: #f3f4f6;
+  padding: 12px;
+  text-align: left;
+}
+
+.review-table td {
+  padding: 12px;
+  border-bottom: 1px solid #eee;
+}
+
+.status.submitted {
+  color: #e6a100;
+  font-weight: 600;
+}
+.status.approved {
+  color: #2e8b57;
+  font-weight: 600;
+}
+.status.rejected {
+  color: #cc3b3b;
+  font-weight: 600;
+}
+
+.approve-btn,
+.reject-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: white;
+  border: none;
+  cursor: pointer;
+  margin-right: 5px;
+}
+
+.approve-btn {
+  background: #2e8b57;
+}
+.reject-btn {
+  background: #cc3b3b;
+}
+
+.done {
+  font-weight: 600;
+  color: #777;
+}
