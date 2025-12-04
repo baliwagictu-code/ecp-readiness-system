@@ -1,14 +1,14 @@
 const express = require("express");
 const router = express.Router();
-const { DocumentType } = require("../models");
 
-router.get("/document-types", async (req, res) => {
-  try {
-    const rows = await DocumentType.findAll();
-    return res.json(rows);
-  } catch (err) {
-    return res.status(500).json({ message: err.message });
-  }
-});
+const auth = require("../middleware/auth.middleware");
+const requireAdmin = require("../middleware/admin.middleware");
+const controller = require("../controllers/documenttypes.controller");
+
+router.get("/document-types", controller.list);
+
+router.post("/document-types", auth, requireAdmin, controller.create);
+
+router.put("/document-types/:docType", auth, requireAdmin, controller.update);
 
 module.exports = router;

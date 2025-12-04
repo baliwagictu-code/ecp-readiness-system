@@ -116,6 +116,28 @@
   font-weight: 500;
 }
 
+.doc-archived-tag {
+  margin-left: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #842029;
+  background: #f8d7da;
+  border-radius: 999px;
+  padding: 2px 8px;
+  letter-spacing: 0.6px;
+}
+
+.doc-upload-tag {
+  margin-left: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #856404;
+  background: #fff3cd;
+  border-radius: 999px;
+  padding: 2px 8px;
+  letter-spacing: 0.6px;
+}
+
 /* Status badge (inside body rows) */
 .doc-status {
   padding: 5px 10px;
@@ -232,4 +254,10 @@
   color: #666;
   margin-left: 8px;
   font-style: italic;
+}
+
+.admin-note-text {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  color: #d9534f;
 }

@@ -43,7 +43,9 @@ export default function AdminDocuments() {
 
         grouped[tid].documents[doc.docType] = {
           ...doc,
-          label: doc.DocumentType.label
+          label: doc.DocumentType?.label || doc.docType,
+          docTypeActive: doc.DocumentType?.isActive,
+          allowUpload: doc.DocumentType?.allowUpload
         };
       });
 
@@ -196,7 +198,15 @@ export default function AdminDocuments() {
                   {/* Regular documents */}
                   {Object.values(t.documents).map(d => (
                     <div key={d.id} className="doc-row">
-                      <p>{d.label}</p>
+                      <p>
+                        {d.label}
+                        {d.docTypeActive === false && (
+                          <span className="doc-archived-tag">ARCHIVED</span>
+                        )}
+                        {d.docTypeActive !== false && d.allowUpload === false && (
+                          <span className="doc-upload-tag">UPLOADS OFF</span>
+                        )}
+                      </p>
 
                       <span className={`doc-status ${d.status}`}>
                         {d.status.toUpperCase()}
@@ -261,6 +271,10 @@ export default function AdminDocuments() {
                             Reject
                           </button>
                         </div>
+
+                        {ip.admin_notes && (
+                          <p className="admin-note-text">Admin notes: {ip.admin_notes}</p>
+                        )}
                       </div>
                     ))
                   )}

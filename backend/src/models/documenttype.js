@@ -16,6 +16,14 @@ module.exports = (sequelize, DataTypes) => {
       docType: DataTypes.STRING,
       label: DataTypes.STRING,
       required: DataTypes.BOOLEAN,
+      isActive: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: true
+      },
+      allowUpload: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: true
+      }
     },
     {
       sequelize,

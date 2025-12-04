@@ -1,5 +1,5 @@
 import "./IPCRFUpload.css";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 
@@ -9,6 +9,10 @@ export default function IPCRFUpload() {
   const [year, setYear] = useState("");
   const [notes, setNotes] = useState("");
   const [records, setRecords] = useState([]);
+  const [editingId, setEditingId] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const fileInputRef = useRef(null);
 
   const teacherId = localStorage.getItem("userId");
 
@@ -37,6 +41,29 @@ export default function IPCRFUpload() {
     }
   }
 
+  function resetForm() {
+    setYear("");
+    setRating("");
+    setNotes("");
+    setFile(null);
+    setEditingId(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
+  function startEdit(record) {
+    setEditingId(record.id);
+    setYear(record.year);
+    setRating(record.rating ? String(record.rating) : "");
+    setNotes(record.notes || "");
+    setFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    toast.info("Update the file and submit to resubmit this IPCRF.");
+  }
+
   // Handle Upload
   async function handleSubmit(e) {
     e.preventDefault();
@@ -51,14 +78,22 @@ export default function IPCRFUpload() {
     if (!year) return toast.error("Please select a school year.");
 
     try {
+      setSubmitting(true);
+
       const formData = new FormData();
       formData.append("file", file);
       formData.append("rating", rating);
       formData.append("year", year);
       formData.append("notes", notes);
 
-      await axios.post(
-        `http://localhost:5000/api/ipcrf/upload?teacher_id=${teacherId}`,
+      const url = editingId
+        ? `http://localhost:5000/api/ipcrf/${editingId}/resubmit?teacher_id=${teacherId}`
+        : `http://localhost:5000/api/ipcrf/upload?teacher_id=${teacherId}`;
+
+      const method = editingId ? axios.put : axios.post;
+
+      await method(
+        url,
         formData,
         {
           headers: {
@@ -68,12 +103,24 @@ export default function IPCRFUpload() {
         }
       );
 
-      toast.success("IPCRF uploaded successfully!");
-      loadRecords(); // Refresh table
+      toast.success(editingId ? "IPCRF resubmitted." : "IPCRF uploaded successfully!");
+      resetForm();
+      loadRecords();
 
     } catch (err) {
       console.error(err);
-      toast.error("Upload failed.");
+      const message = err.response?.data?.message || "Upload failed.";
+      toast.error(message);
+
+      const conflictId = err.response?.data?.recordId;
+      if (conflictId) {
+        const match = records.find(rec => rec.id === conflictId);
+        if (match) {
+          startEdit(match);
+        }
+      }
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -82,6 +129,20 @@ export default function IPCRFUpload() {
       <h1>IPCRF Upload</h1>
       <p className="ipcrf-subtitle">Upload your IPCRF form and record your rating for tracking.</p>
 
+      {editingId && (
+        <div className="ipcrf-edit-banner">
+          Editing rejected IPCRF for SY {year}. Update the file and submit to resubmit.
+          <button
+            type="button"
+            className="cancel-edit-btn"
+            onClick={resetForm}
+            disabled={submitting}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+
       <form className="ipcrf-form" onSubmit={handleSubmit}>
         <label>School Year</label>
         <select
@@ -89,6 +150,7 @@ export default function IPCRFUpload() {
           required
           value={year}
           onChange={(e) => setYear(e.target.value)}
+          disabled={!!editingId}
         >
           <option value="">Select Year</option>
           <option value="2025">2025</option>
@@ -116,6 +178,7 @@ export default function IPCRFUpload() {
           accept=".pdf"
           className="input-field"
           required
+          ref={fileInputRef}
           onChange={(e) => setFile(e.target.files[0])}
         />
 
@@ -127,8 +190,8 @@ export default function IPCRFUpload() {
           onChange={(e) => setNotes(e.target.value)}
         ></textarea>
 
-        <button className="save-btn" type="submit">
-          Upload IPCRF
+        <button className="save-btn" type="submit" disabled={submitting}>
+          {submitting ? "Submitting..." : editingId ? "Resubmit IPCRF" : "Upload IPCRF"}
         </button>
       </form>
 
@@ -139,20 +202,26 @@ export default function IPCRFUpload() {
           <tr>
             <th>Year</th>
             <th>Rating</th>
+            <th>Status</th>
             <th>File</th>
+            <th>Admin Notes</th>
+            <th>Actions</th>
           </tr>
         </thead>
 
         <tbody>
           {records.length === 0 ? (
             <tr>
-              <td colSpan="3" className="empty-state">No IPCRF records yet.</td>
+              <td colSpan="6" className="empty-state">No IPCRF records yet.</td>
             </tr>
           ) : (
-            records.map((rec, index) => (
-              <tr key={index}>
+            records.map((rec) => (
+              <tr key={rec.id}>
                 <td>{rec.year}</td>
                 <td>{rec.rating}</td>
+                <td className={`status-cell ${rec.status || ""}`}>
+                  {rec.status ? rec.status.toUpperCase() : "—"}
+                </td>
                 <td>
                   <a
                     href={`http://localhost:5000/${rec.file_path}`}
@@ -161,6 +230,22 @@ export default function IPCRFUpload() {
                   >
                     View
                   </a>
+                </td>
+                <td>{rec.admin_notes || "—"}</td>
+                <td className="actions-cell">
+                  {rec.status === "rejected" ? (
+                    <button
+                      type="button"
+                      className="table-action-btn"
+                      onClick={() => startEdit(rec)}
+                    >
+                      Edit &amp; Resubmit
+                    </button>
+                  ) : rec.status === "pending" ? (
+                    <span className="pending-label">Awaiting review</span>
+                  ) : (
+                    "—"
+                  )}
                 </td>
               </tr>
             ))

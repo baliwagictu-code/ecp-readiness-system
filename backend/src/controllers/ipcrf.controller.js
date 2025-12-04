@@ -8,8 +8,37 @@ exports.uploadIPCRF = async (req, res) => {
     if (!teacher_id) {
       return res.status(400).json({ message: "Missing teacher_id" });
     }
+    if (!year) {
+      return res.status(400).json({ message: "Year is required." });
+    }
     if (!req.file) {
       return res.status(400).json({ message: "File upload failed." });
+    }
+
+    const existing = await db.query(
+      `
+        SELECT id, status
+        FROM ipcrf
+        WHERE teacher_id = $1 AND year = $2
+        ORDER BY created_at DESC
+        LIMIT 1;
+      `,
+      [teacher_id, year]
+    );
+
+    if (existing.rows.length) {
+      const current = existing.rows[0];
+
+      if (current.status === "rejected") {
+        return res.status(409).json({
+          message: "An IPCRF for this school year was rejected. Please edit that record to resubmit.",
+          recordId: current.id
+        });
+      }
+
+      return res.status(409).json({
+        message: "You already submitted an IPCRF for this school year."
+      });
     }
 
     const filePath = req.file.path;
@@ -114,6 +143,66 @@ exports.rejectIPCRF = async (req, res) => {
 
   } catch (err) {
     console.error("Reject IPCRF Error:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.resubmitIPCRF = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const teacher_id = req.query.teacher_id;
+    const { rating, notes } = req.body;
+
+    if (!teacher_id) {
+      return res.status(400).json({ message: "Missing teacher_id" });
+    }
+
+    const existing = await db.query(
+      `
+        SELECT id, teacher_id, status
+        FROM ipcrf
+        WHERE id = $1;
+      `,
+      [id]
+    );
+
+    if (!existing.rows.length) {
+      return res.status(404).json({ message: "Record not found." });
+    }
+
+    const record = existing.rows[0];
+
+    if (String(record.teacher_id) !== String(teacher_id)) {
+      return res.status(403).json({ message: "Not allowed to modify this record." });
+    }
+
+    if (record.status !== "rejected") {
+      return res.status(409).json({ message: "Only rejected IPCRF records can be resubmitted." });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ message: "Please upload a new IPCRF file." });
+    }
+
+    const filePath = req.file.path;
+
+    const result = await db.query(
+      `
+        UPDATE ipcrf
+        SET rating = $1,
+            notes = $2,
+            file_path = $3,
+            status = 'pending',
+            admin_notes = NULL
+        WHERE id = $4
+        RETURNING *;
+      `,
+      [rating, notes, filePath, id]
+    );
+
+    res.json({ message: "IPCRF resubmitted", record: result.rows[0] });
+  } catch (err) {
+    console.error("Resubmit IPCRF Error:", err);
     res.status(500).json({ message: "Server error" });
   }
 };

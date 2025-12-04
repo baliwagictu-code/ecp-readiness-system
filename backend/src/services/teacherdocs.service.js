@@ -27,6 +27,19 @@ exports.submitDocument = async (req, res) => {
       return res.status(400).json({ message: "Drive link is required" });
     }
 
+    const docDefinition = await DocumentType.findOne({ where: { docType } });
+    if (!docDefinition) {
+      return res.status(404).json({ message: "Document type not found" });
+    }
+
+    if (!docDefinition.isActive) {
+      return res.status(400).json({ message: "This document type is no longer active." });
+    }
+
+    if (!docDefinition.allowUpload) {
+      return res.status(400).json({ message: "Uploads are disabled for this document type." });
+    }
+
     const existing = await TeacherDocument.findOne({
       where: { teacherId, docType },
     });
@@ -60,7 +73,7 @@ exports.getAllDocuments = async (req, res) => {
     const docs = await TeacherDocument.findAll({
       include: [
         { model: User, attributes: ["id", "email"] },
-        { model: DocumentType, attributes: ["label"] }
+        { model: DocumentType, attributes: ["label", "isActive", "allowUpload"] }
       ],
       order: [["teacherId", "ASC"]]
     });

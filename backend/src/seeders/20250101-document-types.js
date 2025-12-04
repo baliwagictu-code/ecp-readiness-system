@@ -7,13 +7,8 @@ module.exports = {
         docType: "employment",
         label: "Certificate of Employment",
         required: true,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      },
-      {
-        docType: "ratings",
-        label: "Performance Ratings (up to 3)",
-        required: true,
+        isActive: true,
+        allowUpload: true,
         createdAt: new Date(),
         updatedAt: new Date()
       },
@@ -21,6 +16,8 @@ module.exports = {
         docType: "rftp",
         label: "RFTP",
         required: true,
+        isActive: true,
+        allowUpload: true,
         createdAt: new Date(),
         updatedAt: new Date()
       },
@@ -28,6 +25,8 @@ module.exports = {
         docType: "torDiploma",
         label: "TOR + Diploma",
         required: true,
+        isActive: true,
+        allowUpload: true,
         createdAt: new Date(),
         updatedAt: new Date()
       },
@@ -35,6 +34,8 @@ module.exports = {
         docType: "serviceRecord",
         label: "Service Record + Latest Appointment",
         required: true,
+        isActive: true,
+        allowUpload: true,
         createdAt: new Date(),
         updatedAt: new Date()
       },
@@ -42,6 +43,8 @@ module.exports = {
         docType: "pds",
         label: "PDS (CS Form 212, Revised 2025)",
         required: true,
+        isActive: true,
+        allowUpload: true,
         createdAt: new Date(),
         updatedAt: new Date()
       }

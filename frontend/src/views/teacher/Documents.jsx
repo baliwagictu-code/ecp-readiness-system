@@ -1,5 +1,5 @@
 import "./Documents.css";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 
@@ -14,7 +14,7 @@ export default function Documents() {
   useEffect(() => {
     async function loadData() {
       try {
-        const typeRes = await axios.get("http://localhost:5000/api/document-types");
+        const typeRes = await axios.get("http://localhost:5000/api/document-types?includeInactive=true");
         setDocTypes(typeRes.data);
 
         const docRes = await axios.get("http://localhost:5000/api/teacher/documents", {
@@ -64,7 +64,8 @@ export default function Documents() {
       setExistingDocs(res.data);
 
     } catch (err) {
-      toast.error("Failed to submit document");
+      const message = err.response?.data?.message || "Failed to submit document";
+      toast.error(message);
     }
   }
 
@@ -78,6 +79,13 @@ export default function Documents() {
     return match?.adminFeedback || "";
   }
 
+  const activeTypes = useMemo(() => docTypes.filter(dt => dt.isActive), [docTypes]);
+  const inactiveTypes = useMemo(() => docTypes.filter(dt => !dt.isActive), [docTypes]);
+  const orphanDocs = useMemo(
+    () => existingDocs.filter(doc => !docTypes.some(dt => dt.docType === doc.docType)),
+    [existingDocs, docTypes]
+  );
+
   return (
     <div className="documents-container">
       <h1>Required Documents</h1>
@@ -85,35 +93,94 @@ export default function Documents() {
 
       <div className="documents-form">
 
-        {docTypes.map(dt => (
-          <div key={dt.id} className="doc-section">
-            <label>{dt.label}</label>
+        {activeTypes.map(dt => {
+          const status = getStatus(dt.docType);
+          const feedback = getFeedback(dt.docType);
+          const disabled = !dt.allowUpload;
 
-            <input
-              type="text"
-              placeholder="https://drive.google.com/..."
-              value={driveLinks[dt.docType] || ""}
-              onChange={(e) => handleChange(dt.docType, e.target.value)}
-            />
+          return (
+            <div key={dt.id || dt.docType} className={`doc-section ${disabled ? "doc-section--disabled" : ""}`}>
+              <label>
+                {dt.label}
+                {disabled && <span className="doc-badge">Uploads disabled</span>}
+              </label>
 
-            <p className={`doc-status ${getStatus(dt.docType)}`}>
-              Status: {getStatus(dt.docType).toUpperCase()}
-            </p>
+              <input
+                type="text"
+                placeholder="https://drive.google.com/..."
+                value={driveLinks[dt.docType] || ""}
+                onChange={(e) => handleChange(dt.docType, e.target.value)}
+                disabled={disabled}
+              />
 
-            {getFeedback(dt.docType) && (
-              <p className="feedback">Admin Feedback: {getFeedback(dt.docType)}</p>
-            )}
+              <p className={`doc-status ${status}`}>
+                Status: {status.toUpperCase()}
+              </p>
 
-            <button
-              className="submit-btn"
-              onClick={() => handleSubmit(dt.docType)}
-            >
-              {existingDocs.find(d => d.docType === dt.docType) ? "Update Link" : "Submit"}
-            </button>
-          </div>
-        ))}
+              {feedback && (
+                <p className="feedback">Admin Feedback: {feedback}</p>
+              )}
+
+              <button
+                className="submit-btn"
+                onClick={() => handleSubmit(dt.docType)}
+                disabled={disabled}
+              >
+                {existingDocs.find(d => d.docType === dt.docType) ? "Update Link" : "Submit"}
+              </button>
+            </div>
+          );
+        })}
+
+        {activeTypes.length === 0 && (
+          <p className="empty-state">No active document requirements at the moment.</p>
+        )}
 
       </div>
+
+      {(inactiveTypes.length > 0 || orphanDocs.length > 0) && (
+        <div className="documents-archived">
+          <h2>Archived Document Types</h2>
+          <p className="archived-note">These document types remain for recordkeeping and no longer accept uploads.</p>
+
+          {[...inactiveTypes, ...orphanDocs.map(doc => ({
+            docType: doc.docType,
+            label: doc.docType,
+            isActive: false,
+            allowUpload: false,
+          }))]
+            .reduce((acc, item) => {
+              if (!acc.find(entry => entry.docType === item.docType)) {
+                acc.push(item);
+              }
+              return acc;
+            }, [])
+            .map(item => {
+              const status = getStatus(item.docType);
+              const feedback = getFeedback(item.docType);
+              const label = item.label || item.docType;
+
+              return (
+                <div key={`archived-${item.docType}`} className="archived-row">
+                  <div className="archived-info">
+                    <h4>{label}</h4>
+                    <p>Status: {status.toUpperCase()}</p>
+                    {feedback && <p className="feedback">Admin Feedback: {feedback}</p>}
+                  </div>
+                  <div className="archived-link">
+                    {driveLinks[item.docType] ? (
+                      <a href={driveLinks[item.docType]} target="_blank" rel="noreferrer">
+                        View Submitted Link
+                      </a>
+                    ) : (
+                      <span>No submission</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      )}
     </div>
   );
 }

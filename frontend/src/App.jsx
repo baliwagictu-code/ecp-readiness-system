@@ -33,6 +33,7 @@ import AdminDocuments from "./views/admin/AdminDocuments";
 import AdminIER from "./views/admin/AdminIER";
 import AssignTeachers from "./views/admin/AssignTeachers";
 import AdminAssessments from "./views/admin/AdminAssessments";
+import DocumentSettings from "./views/admin/DocumentSettings";
 
 // ASSESSOR PAGES
 import AssessorDashboard from "./views/assessor/AssessorDashboard";
@@ -75,6 +76,7 @@ function App() {
               <Route path="teacher/:id" element={<TeacherDetails />} />
               <Route path="approvals" element={<Approvals />} />
               <Route path="documents" element={<AdminDocuments />} />
+              <Route path="document-settings" element={<DocumentSettings />} />
               <Route path="ier" element={<AdminIER />} />
               <Route path="assign-teachers" element={<AssignTeachers />} />
               <Route path="assessments" element={<AdminAssessments />} />

@@ -8,11 +8,15 @@ const {
   getTeacherIPCRF,
   getAllIPCRFRecords,
   approveIPCRF,
-  rejectIPCRF
+  rejectIPCRF,
+  resubmitIPCRF
 } = require("../controllers/ipcrf.controller");
 
 // Teacher uploads
 router.post("/upload", upload.single("file"), uploadIPCRF);
+
+// Teacher resubmit rejected record
+router.put("/:id/resubmit", upload.single("file"), resubmitIPCRF);
 
 // Teacher personal records
 router.get("/teacher/:teacherId", getTeacherIPCRF);
