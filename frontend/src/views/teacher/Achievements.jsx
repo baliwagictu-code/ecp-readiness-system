@@ -1,89 +1,156 @@
 import "./Achievements.css";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import AchievementCard from "../../components/achievements/AchievementCard";
+import {
+  ACHIEVEMENT_CATEGORIES,
+  PPST_DOMAINS,
+  STATUSES,
+  deleteAchievement,
+  listMyAchievements
+} from "../../services/achievementsApi";
 
 export default function Achievements() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [domainFilter, setDomainFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [yearFilter, setYearFilter] = useState("");
+  const [achievements, setAchievements] = useState([]);
+  const [loading, setLoading] = useState(false);
 
-  const achievements = [
-    { id: 1, title: "National Webinar on Literacy", category: "Training", date: "2025", ppst: "Domain 1" },
-    { id: 2, title: "Completed LAC Session 3", category: "LAC", date: "2025", ppst: "Domain 2" },
-    { id: 3, title: "Advanced PPST Understanding", category: "Training", date: "2024", ppst: "Domain 3" },
-  ];
+  const loadAchievements = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await listMyAchievements();
+      setAchievements(Array.isArray(data) ? data : []);
+    } catch (error) {
+      const message = error?.response?.data?.message || "Failed to load achievements";
+      toast.error(message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  // ✅ FILTER LOGIC MUST COME BEFORE RENDER
-  const filteredAchievements = achievements.filter(a => {
-    return (
-      a.title.toLowerCase().includes(search.toLowerCase()) &&
-      (domainFilter ? a.ppst === domainFilter : true) &&
-      (categoryFilter ? a.category === categoryFilter : true) &&
-      (yearFilter ? a.date === yearFilter : true)
-    );
-  });
+  useEffect(() => {
+    loadAchievements();
+  }, [loadAchievements]);
+
+  const yearOptions = useMemo(() => {
+    const years = new Set();
+    achievements.forEach((item) => {
+      if (item.schoolYear) {
+        years.add(item.schoolYear);
+      }
+    });
+    return Array.from(years).sort().reverse();
+  }, [achievements]);
+
+  const filteredAchievements = useMemo(() => {
+    return achievements.filter((a) => {
+      const title = (a.title || "").toLowerCase();
+      const matchesSearch = title.includes(search.toLowerCase());
+      const matchesDomain = domainFilter ? a.ppstDomain === domainFilter : true;
+      const matchesCategory = categoryFilter ? a.category === categoryFilter : true;
+      const matchesStatus = statusFilter ? a.status === statusFilter : true;
+      const matchesYear = yearFilter ? a.schoolYear === yearFilter : true;
+      return matchesSearch && matchesDomain && matchesCategory && matchesStatus && matchesYear;
+    });
+  }, [achievements, search, domainFilter, categoryFilter, statusFilter, yearFilter]);
+
+  const handleDelete = async (id) => {
+    const target = achievements.find((item) => item.id === id);
+    if (!target) return;
+    if (target.status !== "Rejected") {
+      toast.error("Only rejected achievements can be deleted.");
+      return;
+    }
+    if (!window.confirm(`Delete "${target.title}"? This cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      await deleteAchievement(id);
+      toast.success("Achievement deleted");
+      loadAchievements();
+    } catch (error) {
+      const message = error?.response?.data?.message || "Failed to delete achievement";
+      toast.error(message);
+    }
+  };
 
   return (
     <div className="achievements-container">
-
       <div className="achievements-header">
-        <h1>Achievements</h1>
+        <div>
+          <h1>Achievements</h1>
+          <p className="achievements-subtitle">Track trainings, recognitions, and notable milestones.</p>
+        </div>
         <Link to="/add-achievement" className="add-btn">+ Add Achievement</Link>
       </div>
 
-      {/* Search */}
-      <input
-        type="text"
-        placeholder="Search achievements..."
-        className="search-input"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <div className="achievement-controls">
+        <input
+          type="text"
+          placeholder="Search by title"
+          className="search-input"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
 
-      {/* Filters */}
-      <div className="achievement-filters">
-        <select className="filter-input" onChange={(e) => setDomainFilter(e.target.value)}>
-          <option value="">All PPST Domains</option>
-          <option value="Domain 1">Domain 1</option>
-          <option value="Domain 2">Domain 2</option>
-          <option value="Domain 3">Domain 3</option>
-        </select>
+        <div className="achievement-filters">
+          <select className="filter-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="">All Statuses</option>
+            {STATUSES.map((status) => (
+              <option key={status} value={status}>{status}</option>
+            ))}
+          </select>
 
-        <select className="filter-input" onChange={(e) => setCategoryFilter(e.target.value)}>
-          <option value="">All Categories</option>
-          <option value="Training">Training</option>
-          <option value="LAC">LAC</option>
-        </select>
+          <select className="filter-input" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+            <option value="">All Categories</option>
+            {ACHIEVEMENT_CATEGORIES.map((category) => (
+              <option key={category} value={category}>{category}</option>
+            ))}
+          </select>
 
-        <select className="filter-input" onChange={(e) => setYearFilter(e.target.value)}>
-          <option value="">All Years</option>
-          <option value="2025">2025</option>
-          <option value="2024">2024</option>
-        </select>
+          <select className="filter-input" value={domainFilter} onChange={(e) => setDomainFilter(e.target.value)}>
+            <option value="">All PPST Domains</option>
+            {PPST_DOMAINS.map((domain) => (
+              <option key={domain} value={domain}>{domain}</option>
+            ))}
+          </select>
+
+          <select className="filter-input" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}>
+            <option value="">All School Years</option>
+            {yearOptions.map((year) => (
+              <option key={year} value={year}>{year}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      {/* Achievement List */}
-      <div className="achievements-list">
-
-        {filteredAchievements.length === 0 ? (
-          <p className="empty-state">No achievements found.</p>
-        ) : (
-          filteredAchievements.map(a => (
-            <div className="achievement-card" key={a.id}>
-              <div className="achievement-info">
-                <h3 className="achievement-title">{a.title}</h3>
-                <p className="achievement-meta">{a.category} • <span>{a.ppst}</span></p>
-                <p className="achievement-date">{a.date}</p>
-              </div>
-
-              <Link to={`/achievement/${a.id}`} className="view-btn">View</Link>
-            </div>
-          ))
-        )}
-
-      </div>
-
+      {loading ? (
+        <div className="achievements-list">
+          <p>Loading achievements…</p>
+        </div>
+      ) : filteredAchievements.length === 0 ? (
+        <div className="achievements-list">
+          <p className="empty-state">No achievements match your filters.</p>
+        </div>
+      ) : (
+        <div className="achievements-list">
+          {filteredAchievements.map((achievement) => (
+            <AchievementCard
+              key={achievement.id}
+              achievement={achievement}
+              onViewDetails={() => navigate(`/achievement/${achievement.id}`)}
+              onDelete={handleDelete}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -15,6 +15,7 @@ app.use("/api/auth", require("./src/routes/auth.routes"));
 app.use("/api/protected", require("./src/routes/protected.routes"));
 app.use("/api", require("./src/routes/teacherdocs.routes"));
 app.use("/api", require("./src/routes/documenttypes.routes"));
+app.use("/api/achievements", require("./src/routes/achievement.routes"));
 
 // New IPCRF route
 app.use("/api/ipcrf", require("./src/routes/ipcrf.routes"));

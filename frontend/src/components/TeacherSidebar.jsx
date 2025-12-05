@@ -9,7 +9,10 @@ import {
   FiChevronLeft,
   FiLogOut,
   FiBook, 
-  FiPlusCircle
+  FiPlusCircle,
+  FiCheckCircle,
+  FiFolderPlus,
+  FiFilePlus
 } from "react-icons/fi";
 import { useState } from "react";
 import ConfirmModal from "./ConfirmModal";
@@ -42,9 +45,16 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
           </Link>
         </li>
 
+        <li title="Readiness" className={location.pathname === "/readiness" ? "active" : ""}>
+          <Link to="/readiness" className="menu-link">
+            <FiCheckCircle className="icon" />
+            {!collapsed && <span className="label">Readiness Checker</span>}
+          </Link>
+        </li>
+
         <li title="Achievements" className={location.pathname === "/achievements" ? "active" : ""}>
           <Link to="/achievements" className="menu-link">
-            <FiBook className="icon" />
+            <FiAward className="icon" />
             {!collapsed && <span className="label">Achievements</span>}
           </Link>
         </li>
@@ -58,22 +68,15 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
 
         <li title="IPCRF Upload" className={location.pathname === "/ipcrf" ? "active" : ""}>
           <Link to="/ipcrf" className="menu-link">
-            <FiFileText className="icon" />
+            <FiFilePlus className="icon" />
             {!collapsed && <span className="label">IPCRF Upload</span>}
           </Link>
         </li>
 
         <li title="Documents" className={location.pathname === "/documents" ? "active" : ""}>
           <Link to="/documents" className="menu-link" title="Documents">
-            <FiFileText className="icon" />
+            <FiFolderPlus className="icon" />
             {!collapsed && <span className="label">Documents</span>}
-          </Link>
-        </li>
-
-        <li title="Readiness" className={location.pathname === "/readiness" ? "active" : ""}>
-          <Link to="/readiness" className="menu-link">
-            <FiFileText className="icon" />
-            {!collapsed && <span className="label">Readiness Checker</span>}
           </Link>
         </li>
 

@@ -9,7 +9,8 @@ import {
   FiLogOut,
   FiFolder,
   FiFileText,
-  FiSettings
+  FiSettings,
+  FiUserCheck
 } from "react-icons/fi";
 import { useState } from "react";
 import ConfirmModal from "./ConfirmModal";
@@ -45,7 +46,7 @@ export default function AdminSidebar({ collapsed, setCollapsed }) {
 
         <li className={location.pathname === "/admin/assign-teachers" ? "active" : ""}>
           <Link to="/admin/assign-teachers" className="menu-link">
-            <FiUsers className="icon" />
+            <FiUserCheck className="icon" />
             {!collapsed && <span className="label">Assign Teachers</span>}
           </Link>
         </li>

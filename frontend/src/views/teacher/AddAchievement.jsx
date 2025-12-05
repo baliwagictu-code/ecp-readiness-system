@@ -1,96 +1,50 @@
 import "./AddAchievement.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import AchievementForm from "../../components/achievements/AchievementForm";
+import { createAchievement, uploadAchievementFiles } from "../../services/achievementsApi";
 
 export default function AddAchievement() {
   const navigate = useNavigate();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [formData, setFormData] = useState({
-    title: "",
-    category: "",
-    ppst: "",
-    file: null,
-    notes: "",
-  });
+  const handleSubmit = async (values, files) => {
+    const confirmed = window.confirm(
+      "Once submitted, you cannot modify or delete this achievement unless an admin rejects it. Continue?"
+    );
+    if (!confirmed) {
+      return;
+    }
 
-  function handleChange(e) {
-    const { name, value, type, files } = e.target;
-    setFormData((prevData) => ({
-      ...prevData,
-      [name]: type === "file" ? files[0] : value,
-    }));
-  }
-
-  function handleSubmit(e) {
-    e.preventDefault();
-    toast.success("Achievement saved!");
-    // Later we send this to backend
-    console.log(formData);
-
-    navigate("/achievements");
-  }
+    setIsSubmitting(true);
+    try {
+      const { data } = await createAchievement(values);
+      if (files && files.length) {
+        await uploadAchievementFiles(data.id, files);
+      }
+      toast.success("Achievement saved");
+      navigate("/achievements");
+    } catch (error) {
+      const message = error?.response?.data?.message || "Failed to save achievement";
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div className="add-ach-container">
-      <h1>Add Achievement</h1>
-      <p className="add-ach-subtitle">Upload certificates, trainings, or other accomplishments.</p>
+      <div className="add-ach-header">
+        <h1>Add Achievement</h1>
+        <p className="add-ach-subtitle">
+          Log trainings, recognitions, and other accomplishments to support your professional portfolio.
+        </p>
+      </div>
 
-      <form className="add-ach-form" onSubmit={handleSubmit}>
-        <label>Achievement Title</label>
-        <input
-          type="text"
-          name="title"
-          className="input-field"
-          placeholder="e.g., National Webinar on Literacy"
-          required
-          value={formData.title}
-          onChange={handleChange}
-        />
-
-        <label>Category</label>
-        <select name="category" className="input-field" required value={formData.category} onChange={handleChange}>
-          <option value="">Select Category</option>
-          <option value="Training">Training</option>
-          <option value="LAC">LAC Session</option>
-          <option value="Award">Award/Recognition</option>
-          <option value="Research">Research</option>
-        </select>
-
-        <label>PPST Domain</label>
-        <select name="ppst" className="input-field" required value={formData.ppst} onChange={handleChange}>
-          <option value="">Select Domain</option>
-          <option value="Domain 1">Domain 1: Content Knowledge</option>
-          <option value="Domain 2">Domain 2: Learning Environment</option>
-          <option value="Domain 3">Domain 3: Diversity of Learners</option>
-          <option value="Domain 4">Domain 4: Curriculum</option>
-          <option value="Domain 5">Domain 5: Assessment</option>
-          <option value="Domain 6">Domain 6: Community Linkages</option>
-          <option value="Domain 7">Domain 7: Personal Growth</option>
-        </select>
-
-        <label>Upload Certificate (PDF/JPG/PNG)</label>
-        <input
-          type="file"
-          name="file"
-          className="input-field"
-          accept=".pdf,.jpg,.jpeg,.png"
-          required
-          onChange={handleChange}
-        />
-
-        <label>Notes (Optional)</label>
-        <textarea
-          name="notes"
-          className="input-field textarea"
-          placeholder="Additional details about this achievement..."
-          value={formData.notes}
-          onChange={handleChange}
-        ></textarea>
-
-        <button className="save-btn" type="submit">
-          Save Achievement
-        </button>
-      </form>
+      <div className="add-ach-form-wrapper">
+        <AchievementForm submitting={isSubmitting} onSubmit={handleSubmit} submitLabel="Create Achievement" />
+      </div>
     </div>
   );
 }
