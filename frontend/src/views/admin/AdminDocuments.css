@@ -355,6 +355,57 @@
   font-size: 13px;
 }
 
+
+.doc-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: #1e293b;
+}
+
+.doc-meta {
+  margin: 2px 0;
+  color: #475569;
+  font-size: 13px;
+}
+.education-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.education-degree {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: #1e293b;
+}
+
+.education-meta {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+}
+
+.eligibility-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.eligibility-type {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: #1e293b;
+}
+
+.eligibility-meta {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+}
+
 .achievement-details {
   margin-top: 12px;
   background: #f8fafc;

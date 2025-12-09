@@ -1,27 +1,45 @@
 import "./TeacherSidebar.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { 
-  FiHome, 
-  FiAward, 
-  FiFileText, 
-  FiLayers, 
-  FiUser, 
+import {
+  FiHome,
+  FiFileText,
+  FiUser,
   FiChevronLeft,
   FiLogOut,
-  FiBook, 
-  FiPlusCircle,
   FiCheckCircle,
   FiFolderPlus,
-  FiFilePlus
+  FiTrendingUp,
+  FiChevronDown
 } from "react-icons/fi";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import ConfirmModal from "./ConfirmModal";
 
+const DOCUMENT_CATEGORIES = [
+  { key: "education", label: "Education", path: "/education", available: true },
+  { key: "eligibility", label: "Eligibility", path: "/eligibility", available: true },
+  { key: "training", label: "Training", path: "/training", available: true },
+  { key: "experience", label: "Experience", path: "/experience", available: true },
+  { key: "performance", label: "Performance", path: "/performance", available: true },
+  { key: "achievements", label: "Achievements", path: "/achievements", available: true }
+];
 
 export default function TeacherSidebar({ collapsed, setCollapsed }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [logoutModal, setLogoutModal] = useState(false);
+  const documentPaths = useMemo(
+    () => DOCUMENT_CATEGORIES.filter((category) => category.available && category.path).map((category) => category.path),
+    []
+  );
+  const initialDocumentsOpen = documentPaths.some((path) => location.pathname.startsWith(path));
+  const [documentsOpen, setDocumentsOpen] = useState(initialDocumentsOpen);
+  const isDocumentsActive = documentPaths.some((path) => location.pathname.startsWith(path));
+
+  useEffect(() => {
+    if (documentPaths.some((path) => location.pathname.startsWith(path))) {
+      setDocumentsOpen(true);
+    }
+  }, [location.pathname, documentPaths]);
 
 
   return (
@@ -52,32 +70,47 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
           </Link>
         </li>
 
-        <li title="Achievements" className={location.pathname === "/achievements" ? "active" : ""}>
-          <Link to="/achievements" className="menu-link">
-            <FiAward className="icon" />
-            {!collapsed && <span className="label">Achievements</span>}
-          </Link>
-        </li>
-
-        <li title="Add Achievement" className={location.pathname === "/add-achievement" ? "active" : ""}>
-          <Link to="/add-achievement" className="menu-link">
-            <FiPlusCircle className="icon" />
-            {!collapsed && <span className="label">Add Achievement</span>}
-          </Link>
-        </li>
-
-        <li title="IPCRF Upload" className={location.pathname === "/ipcrf" ? "active" : ""}>
-          <Link to="/ipcrf" className="menu-link">
-            <FiFilePlus className="icon" />
-            {!collapsed && <span className="label">IPCRF Upload</span>}
-          </Link>
-        </li>
-
-        <li title="Documents" className={location.pathname === "/documents" ? "active" : ""}>
-          <Link to="/documents" className="menu-link" title="Documents">
+        <li
+          title="Add Documents"
+          className={`has-children ${isDocumentsActive ? "active" : ""} ${documentsOpen ? "expanded" : ""}`}
+        >
+          <button
+            type="button"
+            className="menu-link menu-link-button"
+            onClick={() => setDocumentsOpen((prev) => !prev)}
+          >
             <FiFolderPlus className="icon" />
-            {!collapsed && <span className="label">Documents</span>}
-          </Link>
+            {!collapsed && <span className="label">Add Documents</span>}
+            {!collapsed && (
+              <FiChevronDown className={`caret ${documentsOpen ? "open" : ""}`} />
+            )}
+          </button>
+
+          <ul className={`submenu ${documentsOpen ? "show" : ""}`}>
+            {DOCUMENT_CATEGORIES.map((category) => {
+              if (category.available && category.path) {
+                const active = location.pathname.startsWith(category.path);
+                return (
+                  <li key={category.key} className={active ? "active" : ""}>
+                    <Link to={category.path} className="submenu-link">
+                      <span className="bullet" />
+                      <span className="label">{category.label}</span>
+                    </Link>
+                  </li>
+                );
+              }
+
+              return (
+                <li key={category.key} className="disabled">
+                  <span className="submenu-link disabled">
+                    <span className="bullet" />
+                    <span className="label">{category.label}</span>
+                    <span className="tag">Soon</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </li>
 
         <li title="Profile" className={location.pathname === "/profile" ? "active" : ""}>

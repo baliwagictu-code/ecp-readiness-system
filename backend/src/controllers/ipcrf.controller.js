@@ -1,9 +1,26 @@
 const db = require("../db");
 
+function normalizeRating(value) {
+  const numeric = Number(value);
+  if (Number.isNaN(numeric)) {
+    return null;
+  }
+
+  return Math.round(numeric * 100) / 100;
+}
+
+function resolveTeacherId(req, fallbackId) {
+  if (req.user?.role === "teacher") {
+    return req.user.id;
+  }
+
+  return fallbackId;
+}
+
 exports.uploadIPCRF = async (req, res) => {
   try {
-    const teacher_id = req.query.teacher_id;
-    const { year, rating, notes } = req.body;
+    const teacher_id = resolveTeacherId(req, req.query.teacher_id);
+    const { year, rating, notes, evidenceLink } = req.body;
 
     if (!teacher_id) {
       return res.status(400).json({ message: "Missing teacher_id" });
@@ -11,8 +28,23 @@ exports.uploadIPCRF = async (req, res) => {
     if (!year) {
       return res.status(400).json({ message: "Year is required." });
     }
-    if (!req.file) {
-      return res.status(400).json({ message: "File upload failed." });
+    if (req.user?.role === "teacher" && String(teacher_id) !== String(req.user.id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const trimmedLink = typeof evidenceLink === "string" ? evidenceLink.trim() : "";
+    if (!trimmedLink) {
+      return res.status(400).json({ message: "Evidence link is required." });
+    }
+
+    const normalizedRating = normalizeRating(rating);
+    if (normalizedRating === null) {
+      return res.status(400).json({ message: "Invalid rating value." });
+    }
+
+    const teacherIdValue = Number(teacher_id);
+    if (Number.isNaN(teacherIdValue)) {
+      return res.status(400).json({ message: "Invalid teacher identifier." });
     }
 
     const existing = await db.query(
@@ -23,7 +55,7 @@ exports.uploadIPCRF = async (req, res) => {
         ORDER BY created_at DESC
         LIMIT 1;
       `,
-      [teacher_id, year]
+      [teacherIdValue, year]
     );
 
     if (existing.rows.length) {
@@ -41,7 +73,7 @@ exports.uploadIPCRF = async (req, res) => {
       });
     }
 
-    const filePath = req.file.path;
+    const filePath = trimmedLink;
     const status = "pending";
 
     const query = `
@@ -50,7 +82,7 @@ exports.uploadIPCRF = async (req, res) => {
       RETURNING *;
     `;
 
-    const values = [teacher_id, year, rating, notes, filePath, status, null];
+    const values = [teacherIdValue, year, normalizedRating, notes || null, filePath, status, null];
     const result = await db.query(query, values);
 
     res.status(201).json({ message: "IPCRF uploaded", record: result.rows[0] });
@@ -65,9 +97,18 @@ exports.getTeacherIPCRF = async (req, res) => {
   try {
     const { teacherId } = req.params;
 
+    if (req.user?.role === "teacher" && String(teacherId) !== String(req.user.id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const teacherIdValue = Number(teacherId);
+    if (Number.isNaN(teacherIdValue)) {
+      return res.status(400).json({ message: "Invalid teacher identifier." });
+    }
+
     const result = await db.query(
       "SELECT * FROM ipcrf WHERE teacher_id = $1 ORDER BY year DESC",
-      [teacherId]
+      [teacherIdValue]
     );
 
     res.json(result.rows);
@@ -79,6 +120,10 @@ exports.getTeacherIPCRF = async (req, res) => {
 
 exports.getAllIPCRFRecords = async (req, res) => {
   try {
+    if (req.user?.role !== "admin") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
     const result = await db.query(`
       SELECT ipcrf.*, users.email 
       FROM ipcrf
@@ -95,6 +140,10 @@ exports.getAllIPCRFRecords = async (req, res) => {
 
 exports.approveIPCRF = async (req, res) => {
   try {
+    if (req.user?.role !== "admin") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
     const { id } = req.params;
 
     const result = await db.query(
@@ -120,6 +169,10 @@ exports.approveIPCRF = async (req, res) => {
 
 exports.rejectIPCRF = async (req, res) => {
   try {
+    if (req.user?.role !== "admin") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
     const { id } = req.params;
     const { admin_notes } = req.body;
 
@@ -150,8 +203,8 @@ exports.rejectIPCRF = async (req, res) => {
 exports.resubmitIPCRF = async (req, res) => {
   try {
     const { id } = req.params;
-    const teacher_id = req.query.teacher_id;
-    const { rating, notes } = req.body;
+    const teacher_id = resolveTeacherId(req, req.query.teacher_id);
+    const { rating, notes, evidenceLink } = req.body;
 
     if (!teacher_id) {
       return res.status(400).json({ message: "Missing teacher_id" });
@@ -180,11 +233,24 @@ exports.resubmitIPCRF = async (req, res) => {
       return res.status(409).json({ message: "Only rejected IPCRF records can be resubmitted." });
     }
 
-    if (!req.file) {
-      return res.status(400).json({ message: "Please upload a new IPCRF file." });
+    if (req.user?.role === "teacher" && String(teacher_id) !== String(req.user.id)) {
+      return res.status(403).json({ message: "Forbidden" });
     }
 
-    const filePath = req.file.path;
+    const trimmedLink = typeof evidenceLink === "string" ? evidenceLink.trim() : "";
+    if (!trimmedLink) {
+      return res.status(400).json({ message: "Evidence link is required." });
+    }
+
+    const normalizedRating = normalizeRating(rating);
+    if (normalizedRating === null) {
+      return res.status(400).json({ message: "Invalid rating value." });
+    }
+
+    const teacherIdValue = Number(teacher_id);
+    if (Number.isNaN(teacherIdValue)) {
+      return res.status(400).json({ message: "Invalid teacher identifier." });
+    }
 
     const result = await db.query(
       `
@@ -197,7 +263,7 @@ exports.resubmitIPCRF = async (req, res) => {
         WHERE id = $4
         RETURNING *;
       `,
-      [rating, notes, filePath, id]
+      [normalizedRating, notes || null, trimmedLink, id]
     );
 
     res.json({ message: "IPCRF resubmitted", record: result.rows[0] });

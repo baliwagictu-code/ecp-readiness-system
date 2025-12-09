@@ -73,8 +73,39 @@
   transition: background 0.2s ease;
 }
 
+.menu-link-button {
+  width: 100%;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  padding: 10px 12px;
+  border-radius: 8px;
+  transition: background 0.2s ease;
+}
+
+.menu-link-button .caret {
+  margin-left: auto;
+  transition: transform 0.2s ease;
+}
+
+.menu-link-button .caret.open {
+  transform: rotate(180deg);
+}
+
+.sidebar.collapsed .menu-link-button .caret {
+  display: none;
+}
+
 .menu-list li.active .menu-link,
-.menu-link:hover {
+.menu-list li.active .menu-link-button,
+.menu-link:hover,
+.menu-link-button:hover {
   background: #163a6a;
 }
 
@@ -84,6 +115,102 @@
 
 .sidebar.collapsed .label {
   display: none;
+}
+
+.has-children .submenu {
+  list-style: none;
+  padding: 6px 0 0 28px;
+  margin: 0;
+  display: none;
+}
+
+.has-children.expanded .submenu.show {
+  display: block;
+}
+
+.submenu li {
+  margin-bottom: 6px;
+}
+
+.submenu li:last-child {
+  margin-bottom: 0;
+}
+
+.submenu-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #e2e8f0;
+  text-decoration: none;
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  border-radius: 6px;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.submenu-link:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.submenu-link.disabled {
+  color: rgba(255, 255, 255, 0.45);
+  cursor: default;
+}
+
+.submenu-link.disabled:hover {
+  background: none;
+}
+
+.submenu .bullet {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #93c5fd;
+  flex-shrink: 0;
+}
+
+.submenu .tag {
+  margin-left: auto;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0 6px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+}
+
+.submenu li.active .submenu-link {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.sidebar.collapsed .has-children {
+  position: relative;
+}
+
+.sidebar.collapsed .has-children .submenu {
+  position: absolute;
+  top: 0;
+  left: 70px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #1e4c8a;
+  box-shadow: 0 16px 30px rgba(15, 23, 42, 0.2);
+  min-width: 190px;
+  display: none;
+  z-index: 1300;
+}
+
+.sidebar.collapsed .has-children.expanded .submenu.show {
+  display: block;
+}
+
+.sidebar.collapsed .has-children .submenu .label {
+  display: inline;
+}
+
+.sidebar.collapsed .has-children .submenu .bullet {
+  display: inline-block;
 }
 
 /* ===========================

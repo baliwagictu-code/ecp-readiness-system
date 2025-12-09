@@ -1,81 +1,202 @@
-.achievements-container {
-  animation: fadeIn 0.4s ease;
+.achievement-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  animation: fadeIn 0.3s ease;
+}
+
+.achievement-card {
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  padding: 28px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.04);
+}
+
+.achievement-title {
+  margin: 0 0 4px;
+  color: #123a6f;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.achievement-hint {
+  margin: 0 0 24px;
+  color: #4a5568;
+  font-size: 14px;
+}
+
+.achievement-form {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
-.achievements-header {
+.form-control {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 18px;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.achievements-header h1 {
-  color: #1e4c8a;
-  font-size: 28px;
-  margin-bottom: 6px;
-}
-
-.achievements-subtitle {
-  margin: 0;
-  color: #555;
-  font-size: 14px;
-}
-
-.add-btn {
-  background: #1e4c8a;
-  padding: 10px 16px;
-  border-radius: 10px;
-  color: #fff;
-  text-decoration: none;
-  font-size: 14px;
+.form-control span {
   font-weight: 600;
+  color: #1f2937;
 }
 
-.add-btn:hover {
-  background: #163a6a;
+.required {
+  color: #d53f8c;
 }
 
-.achievement-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.search-input {
+input[type="text"],
+input[type="number"],
+input[type="url"],
+select,
+textarea {
   width: 100%;
-  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
   border-radius: 10px;
-  border: 1px solid #d0d4d9;
+  padding: 10px 12px;
+  font-size: 14px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.achievement-filters {
-  display: grid;
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 90px;
+}
+
+.field-hint {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  margin-top: 8px;
 }
 
-.filter-input {
-  padding: 9px 12px;
+.primary-btn,
+.secondary-btn {
   border-radius: 10px;
-  border: 1px solid #d0d4d9;
-  background: #fff;
+  padding: 10px 18px;
+  font-weight: 600;
+  font-size: 14px;
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.primary-btn {
+  background: #2563eb;
+  color: #fff;
+}
+
+.primary-btn:hover {
+  background: #1d4ed8;
+}
+
+.secondary-btn {
+  background: #e2e8f0;
+  color: #1f2937;
+}
+
+.secondary-btn:hover {
+  background: #cbd5e1;
+}
+
+.achievement-table-wrapper {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.achievement-table {
+  width: 100%;
+  border-collapse: collapse;
   font-size: 14px;
 }
 
-.achievements-list {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+.achievement-table thead {
+  background: #f8fafc;
+}
+
+.achievement-table th,
+.achievement-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.achievement-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 12px;
+  color: #fff;
+}
+
+.status-pending {
+  background: #f59e0b;
+}
+
+.status-returned {
+  background: #ef4444;
+}
+
+.status-approved {
+  background: #22c55e;
+}
+
+.status-rejected {
+  background: #b91c1c;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: #2563eb;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.review-note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #b45309;
 }
 
 .empty-state {
-  color: #6b7280;
+  margin: 8px 0 0;
+  color: #64748b;
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

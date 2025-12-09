@@ -2,41 +2,19 @@
 const { Model } = require("sequelize");
 
 const CATEGORIES = [
-  "Training/Seminar",
-  "Award/Recognition",
-  "Coaching Achievement",
-  "Project/Program",
-  "Research/Innovation",
-  "Community Involvement",
-  "Leadership/Coordinator Role",
-  "Contest Participation (Teacher)",
-  "Contest Participation (Coach)",
-  "Instructional Material Creation"
+  "Awards & Recognition",
+  "Research Output / Action Research",
+  "Innovation / Instructional Material Developed",
+  "Coaching & Mentoring",
+  "Demonstration Teaching (School/Division/Regional)",
+  "Community Involvement / Leadership",
+  "LAC Facilitation / Learning & Development Contributor",
+  "Others (Specify)"
 ];
 
 const LEVELS = ["School", "District", "Division", "Regional", "National", "International"];
 
-const ROLES = [
-  "Participant",
-  "Organizer",
-  "Speaker/Resource Person",
-  "Coach/Trainer",
-  "Project Lead",
-  "Researcher",
-  "Facilitator"
-];
-
 const STATUSES = ["Pending", "Returned", "Approved", "Rejected"];
-const QUARTERS = ["Q1", "Q2", "Q3", "Q4"];
-const PPST_DOMAINS = [
-  "Domain 1",
-  "Domain 2",
-  "Domain 3",
-  "Domain 4",
-  "Domain 5",
-  "Domain 6",
-  "Domain 7"
-];
 
 module.exports = (sequelize, DataTypes) => {
   class Achievement extends Model {
@@ -46,11 +24,7 @@ module.exports = (sequelize, DataTypes) => {
         as: "teacher"
       });
 
-      Achievement.hasMany(models.AchievementFile, {
-        foreignKey: "achievementId",
-        as: "files",
-        onDelete: "CASCADE"
-      });
+      // No additional associations needed for the simplified achievements module
     }
   }
 
@@ -68,45 +42,22 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.ENUM(...CATEGORIES),
         allowNull: false
       },
+      otherCategoryDetail: {
+        type: DataTypes.STRING
+      },
+      year: {
+        type: DataTypes.INTEGER,
+        allowNull: false
+      },
+      roleContribution: {
+        type: DataTypes.STRING
+      },
       level: {
-        type: DataTypes.ENUM(...LEVELS),
-        allowNull: false
+        type: DataTypes.ENUM(...LEVELS)
       },
-      role: {
-        type: DataTypes.ENUM(...ROLES),
-        allowNull: false
-      },
-      dateOfAchievement: {
-        type: DataTypes.DATEONLY,
-        allowNull: false
-      },
-      schoolYear: {
+      evidenceLink: {
         type: DataTypes.STRING,
         allowNull: false
-      },
-      quarter: {
-        type: DataTypes.ENUM(...QUARTERS)
-      },
-      shortDescription: {
-        type: DataTypes.STRING,
-        allowNull: false
-      },
-      detailedNarrative: {
-        type: DataTypes.TEXT,
-        allowNull: false
-      },
-      ppstDomain: {
-        type: DataTypes.ENUM(...PPST_DOMAINS),
-        allowNull: false
-      },
-      ppstIndicator: {
-        type: DataTypes.STRING
-      },
-      trainingHours: {
-        type: DataTypes.INTEGER
-      },
-      issuingOrganization: {
-        type: DataTypes.STRING
       },
       status: {
         type: DataTypes.ENUM(...STATUSES),
@@ -115,12 +66,6 @@ module.exports = (sequelize, DataTypes) => {
       },
       reviewerComments: {
         type: DataTypes.TEXT
-      },
-      verifiedBy: {
-        type: DataTypes.STRING
-      },
-      dateVerified: {
-        type: DataTypes.DATE
       }
     },
     {
@@ -136,7 +81,4 @@ module.exports = (sequelize, DataTypes) => {
 
 module.exports.CATEGORIES = CATEGORIES;
 module.exports.LEVELS = LEVELS;
-module.exports.ROLES = ROLES;
 module.exports.STATUSES = STATUSES;
-module.exports.QUARTERS = QUARTERS;
-module.exports.PPST_DOMAINS = PPST_DOMAINS;

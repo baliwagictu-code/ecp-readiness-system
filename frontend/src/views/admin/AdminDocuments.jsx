@@ -1,25 +1,93 @@
 import "./AdminDocuments.css";
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { API_ROOT, adminListAchievements, adminReviewAchievement } from "../../services/achievementsApi";
+import { toast } from "react-toastify";
+import {
+  API_ROOT,
+  adminListAchievements,
+  adminReviewAchievement
+} from "../../services/achievementsApi";
+import {
+  adminListEducation,
+  adminReviewEducation
+} from "../../services/educationApi";
+import {
+  adminListEligibility,
+  adminReviewEligibility
+} from "../../services/eligibilityApi";
+import {
+  adminListTraining,
+  adminReviewTraining
+} from "../../services/trainingApi";
+import {
+  adminListExperience,
+  adminReviewExperience
+} from "../../services/experienceApi";
 
 const SECTION_FILTERS = [
-  { key: "documents", label: "Required Documents" },
-  { key: "ipcrf", label: "IPCRF Records" },
+  { key: "education", label: "Education" },
+  { key: "eligibility", label: "Eligibility" },
+  { key: "training", label: "Training" },
+  { key: "experience", label: "Experience" },
+  { key: "ipcrf", label: "Performance (IPCRF)" },
   { key: "achievements", label: "Achievements" }
 ];
+
+const DEFAULT_VISIBLE_SECTIONS = SECTION_FILTERS.reduce((acc, section) => {
+  acc[section.key] = ["education", "eligibility", "training", "experience", "ipcrf", "achievements"].includes(section.key);
+  return acc;
+}, {});
+
+const STATUS_FILTERS = ["all", "pending", "approved", "rejected", "incomplete"];
+
+function formatDate(value) {
+  if (!value) return "Not specified";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  });
+}
+
+function deriveAdjectival(rating) {
+  if (rating >= 4.5) return "Outstanding";
+  if (rating >= 3.5) return "Very Satisfactory";
+  if (rating >= 2.5) return "Satisfactory";
+  if (rating >= 1.5) return "Unsatisfactory";
+  if (rating >= 1) return "Poor";
+  return "Not rated";
+}
+
+function derivePerformanceStatus(rating) {
+  if (rating == null || Number.isNaN(rating)) return "Not evaluated";
+  return rating >= 2.5 ? "MET" : "NOT MET";
+}
+
+function formatRating(value) {
+  if (value == null) return "--";
+  const numeric = Number(value);
+  if (Number.isNaN(numeric)) return "--";
+  return numeric.toFixed(2);
+}
+
+function resolveEvidenceLink(path) {
+  if (!path) return null;
+  if (/^https?:/i.test(path)) {
+    return path;
+  }
+
+  return `${API_ROOT}/${String(path).replace(/^[\\/]+/, "")}`;
+}
 
 export default function AdminDocuments() {
   const [teachers, setTeachers] = useState([]);
   const [expanded, setExpanded] = useState({});
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
-  const [achievementExpanded, setAchievementExpanded] = useState({});
-  const [visibleSections, setVisibleSections] = useState({
-    documents: true,
-    ipcrf: true,
-    achievements: true
-  });
+  const [visibleSections, setVisibleSections] = useState(DEFAULT_VISIBLE_SECTIONS);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     loadDocuments();
@@ -27,92 +95,107 @@ export default function AdminDocuments() {
 
   async function loadDocuments() {
     try {
+      setLoading(true);
       const headers = { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } };
-      const [res, ipRes, achievementRes] = await Promise.all([
-        axios.get("/api/admin/documents", headers),
+      const [educationRes, eligibilityRes, trainingRes, experienceRes, ipRes, achievementRes] = await Promise.all([
+        adminListEducation(),
+        adminListEligibility(),
+        adminListTraining(),
+        adminListExperience(),
         axios.get("/api/ipcrf/admin/all", headers),
         adminListAchievements({ status: "Pending,Returned,Rejected,Approved" })
       ]);
 
-      const ipcrfRecords = ipRes.data || [];
+      const educationRecords = Array.isArray(educationRes.data) ? educationRes.data : [];
+      const eligibilityRecords = Array.isArray(eligibilityRes.data) ? eligibilityRes.data : [];
+      const trainingRecords = Array.isArray(trainingRes.data) ? trainingRes.data : [];
+      const experienceRecords = Array.isArray(experienceRes.data) ? experienceRes.data : [];
+      const ipcrfRecords = Array.isArray(ipRes.data) ? ipRes.data : [];
       const achievements = Array.isArray(achievementRes.data) ? achievementRes.data : [];
 
       const grouped = {};
 
-      // Group regular documents
-      res.data.forEach(doc => {
-        const tid = doc.teacherId;
-
-        if (!grouped[tid]) {
-          grouped[tid] = {
-            teacherId: tid,
-            email: doc.User.email,
-            documents: {},
+      const ensureTeacher = (teacherId, email) => {
+        if (!teacherId) return;
+        if (!grouped[teacherId]) {
+          grouped[teacherId] = {
+            teacherId,
+            email: email || "",
+            education: [],
+            eligibility: [],
+            training: [],
+            experience: [],
             ipcrf: [],
             achievements: []
           };
+        } else if (email && !grouped[teacherId].email) {
+          grouped[teacherId].email = email;
         }
+      };
 
-        grouped[tid].documents[doc.docType] = {
-          ...doc,
-          label: doc.DocumentType?.label || doc.docType,
-          docTypeActive: doc.DocumentType?.isActive,
-          allowUpload: doc.DocumentType?.allowUpload
-        };
+      educationRecords.forEach((record) => {
+        const teacherId = record.teacherId;
+        const email = record.teacher?.email;
+        ensureTeacher(teacherId, email);
+        if (!teacherId || !grouped[teacherId]) return;
+        grouped[teacherId].education.push(record);
       });
 
-      // Add IPCRF into each teacher’s record
-      ipcrfRecords.forEach(ip => {
-        const tid = ip.teacher_id;
-        if (!grouped[tid]) {
-          grouped[tid] = {
-            teacherId: tid,
-            email: ip.email,
-            documents: {},
-            ipcrf: [],
-            achievements: []
-          };
-        }
-        grouped[tid].ipcrf.push(ip);
+      eligibilityRecords.forEach((record) => {
+        const teacherId = record.teacherId;
+        const email = record.teacher?.email;
+        ensureTeacher(teacherId, email);
+        if (!teacherId || !grouped[teacherId]) return;
+        grouped[teacherId].eligibility.push(record);
       });
 
-      // Group achievements
+      trainingRecords.forEach((record) => {
+        const teacherId = record.teacherId;
+        const email = record.teacher?.email;
+        ensureTeacher(teacherId, email);
+        if (!teacherId || !grouped[teacherId]) return;
+        grouped[teacherId].training.push(record);
+      });
+
+      experienceRecords.forEach((record) => {
+        const teacherId = record.teacherId;
+        const email = record.teacher?.email;
+        ensureTeacher(teacherId, email);
+        if (!teacherId || !grouped[teacherId]) return;
+        grouped[teacherId].experience.push(record);
+      });
+
+      ipcrfRecords.forEach((record) => {
+        const teacherId = record.teacher_id;
+        ensureTeacher(teacherId, record.email);
+        if (!teacherId || !grouped[teacherId]) return;
+        grouped[teacherId].ipcrf.push(record);
+      });
+
       achievements.forEach((achievement) => {
-        const tid = achievement.teacherId || achievement.teacher_id;
-        if (!tid) return;
-
-        if (!grouped[tid]) {
-          grouped[tid] = {
-            teacherId: tid,
-            email: achievement.teacher?.email,
-            documents: {},
-            ipcrf: [],
-            achievements: []
-          };
-        }
-
-        if (!grouped[tid].email) {
-          grouped[tid].email = achievement.teacher?.email;
-        }
-
-        grouped[tid].achievements.push(achievement);
+        const teacherId = achievement.teacherId || achievement.teacher_id;
+        const email = achievement.teacher?.email;
+        ensureTeacher(teacherId, email);
+        if (!teacherId || !grouped[teacherId]) return;
+        grouped[teacherId].achievements.push(achievement);
       });
 
       const teacherList = Object.values(grouped).map((teacher) => {
-        const docEntries = Object.entries(teacher.documents || {});
-        docEntries.sort(([, a], [, b]) => {
-          const labelA = (a.label || a.docType || "").toLowerCase();
-          const labelB = (b.label || b.docType || "").toLowerCase();
-          if (labelA === labelB) {
-            return (a.id || 0) - (b.id || 0);
-          }
-          return labelA.localeCompare(labelB);
-        });
-        const sortedDocs = {};
-        docEntries.forEach(([key, value]) => {
-          sortedDocs[key] = value;
-        });
-        teacher.documents = sortedDocs;
+        teacher.education = [...teacher.education].sort(
+          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        );
+
+        teacher.eligibility = [...teacher.eligibility].sort(
+          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        );
+
+        teacher.training = [...teacher.training].sort(
+          (a, b) => new Date(b.startDate || 0) - new Date(a.startDate || 0)
+        );
+
+        teacher.experience = [...teacher.experience].sort(
+          (a, b) => new Date(b.startDate || 0) - new Date(a.startDate || 0)
+        );
 
         teacher.ipcrf = [...teacher.ipcrf].sort((a, b) => {
           const yearA = a.year ?? 0;
@@ -123,16 +206,9 @@ export default function AdminDocuments() {
           return yearA - yearB;
         });
 
-        teacher.achievements = [...teacher.achievements].sort((a, b) => {
-          const titleA = (a.title || "").toLowerCase();
-          const titleB = (b.title || "").toLowerCase();
-          if (titleA === titleB) {
-            const dateA = new Date(a.createdAt || 0).getTime();
-            const dateB = new Date(b.createdAt || 0).getTime();
-            return dateA - dateB;
-          }
-          return titleA.localeCompare(titleB);
-        });
+        teacher.achievements = [...teacher.achievements].sort(
+          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        );
 
         return teacher;
       });
@@ -147,27 +223,34 @@ export default function AdminDocuments() {
       });
 
       setTeachers(teacherList);
-      setAchievementExpanded({});
-
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load submissions");
+    } finally {
+      setLoading(false);
     }
   }
 
   function toggleExpand(id) {
-    setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
+    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
   function getStatus(teacher) {
-    const docs = Object.values(teacher.documents || {});
-    const ip = teacher.ipcrf || [];
-    const achievements = teacher.achievements || [];
+    const educationStatuses = (teacher.education || []).map((record) => (record.status || "").toLowerCase());
+    const eligibilityStatuses = (teacher.eligibility || []).map((record) => (record.status || "").toLowerCase());
+    const trainingStatuses = (teacher.training || []).map((record) => (record.status || "").toLowerCase());
+    const experienceStatuses = (teacher.experience || []).map((record) => (record.status || "").toLowerCase());
+    const ipcrfStatuses = (teacher.ipcrf || []).map((record) => (record.status || "").toLowerCase());
+    const achievementStatuses = (teacher.achievements || []).map((record) => (record.status || "").toLowerCase());
 
     const statuses = [
-      ...docs.map((d) => (d.status || "").toLowerCase()),
-      ...ip.map((r) => (r.status || "").toLowerCase()),
-      ...achievements.map((a) => (a.status || "").toLowerCase())
-    ];
+      ...educationStatuses,
+      ...eligibilityStatuses,
+      ...trainingStatuses,
+      ...experienceStatuses,
+      ...ipcrfStatuses,
+      ...achievementStatuses
+    ].filter(Boolean);
 
     if (statuses.some((status) => status === "pending" || status === "returned")) {
       return "pending";
@@ -184,62 +267,127 @@ export default function AdminDocuments() {
     return "incomplete";
   }
 
-  async function approveIPCRF(id) {
+  async function approvePerformance(id) {
     try {
-      await axios.put(`/api/ipcrf/${id}/approve`, {}, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-      });
+      await axios.put(
+        `/api/ipcrf/${id}/approve`,
+        {},
+        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+      );
+      toast.success("Performance record approved");
       loadDocuments();
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to approve performance record");
     }
   }
 
-  async function rejectIPCRF(id) {
+  async function rejectPerformance(id) {
     const notes = prompt("Enter rejection notes:");
     if (!notes) return;
 
     try {
-      await axios.put(`/api/ipcrf/${id}/reject`, { admin_notes: notes }, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-      });
+      await axios.put(
+        `/api/ipcrf/${id}/reject`,
+        { admin_notes: notes },
+        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+      );
+      toast.success("Performance record rejected");
       loadDocuments();
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to reject performance record");
     }
   }
 
-  async function approveDoc(id) {
+  async function reviewEducation(id, status) {
+    let reviewerComments = null;
+    if (status === "Rejected") {
+      reviewerComments = prompt("Provide reviewer comments (required):");
+      if (!reviewerComments) {
+        toast.info("Rejection cancelled");
+        return;
+      }
+    }
+
     try {
-      await axios.put(`/api/admin/documents/${id}/approve`, {}, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-      });
+      await adminReviewEducation(id, { status, reviewerComments });
+      toast.success(`Education marked as ${status}`);
       loadDocuments();
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update education record");
     }
   }
 
-  async function rejectDoc(id) {
-    const notes = prompt("Enter rejection message:");
-    if (!notes) return;
+  async function reviewEligibility(id, status) {
+    let reviewerComments = null;
+    if (status === "Rejected") {
+      reviewerComments = prompt("Provide reviewer comments (required):");
+      if (!reviewerComments) {
+        toast.info("Rejection cancelled");
+        return;
+      }
+    }
 
     try {
-      await axios.put(`/api/admin/documents/${id}/reject`, { adminFeedback: notes }, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-      });
+      await adminReviewEligibility(id, { status, reviewerComments });
+      toast.success(`Eligibility marked as ${status}`);
       loadDocuments();
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update eligibility record");
+    }
+  }
+
+  async function reviewTraining(id, status) {
+    let reviewerComments = null;
+    if (status === "Rejected") {
+      reviewerComments = prompt("Provide reviewer comments (required):");
+      if (!reviewerComments) {
+        toast.info("Rejection cancelled");
+        return;
+      }
+    }
+
+    try {
+      await adminReviewTraining(id, { status, reviewerComments });
+      toast.success(`Training marked as ${status}`);
+      loadDocuments();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update training record");
+    }
+  }
+
+  async function reviewExperience(id, status) {
+    let reviewerComments = null;
+    if (status === "Rejected") {
+      reviewerComments = prompt("Provide reviewer comments (required):");
+      if (!reviewerComments) {
+        toast.info("Rejection cancelled");
+        return;
+      }
+    }
+
+    try {
+      await adminReviewExperience(id, { status, reviewerComments });
+      toast.success(`Experience marked as ${status}`);
+      loadDocuments();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update experience record");
     }
   }
 
   async function approveAchievement(id) {
     try {
       await adminReviewAchievement(id, { status: "Approved" });
+      toast.success("Achievement approved");
       loadDocuments();
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to approve achievement");
     }
   }
 
@@ -249,74 +397,57 @@ export default function AdminDocuments() {
 
     try {
       await adminReviewAchievement(id, { status: "Rejected", reviewer_comments: comments });
+      toast.success("Achievement rejected");
       loadDocuments();
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to reject achievement");
     }
-  }
-
-  function toggleAchievementDetails(id) {
-    setAchievementExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
   function toggleSectionVisibility(key) {
     setVisibleSections((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  function viewAchievementEvidence(achievement) {
-    const files = achievement.files || [];
-    if (!files.length) {
-      alert("No evidence uploaded for this achievement.");
-      return;
-    }
+  const filteredTeachers = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return teachers.filter((teacher) => {
+      const email = (teacher.email || "").toLowerCase();
+      if (query && !email.includes(query)) {
+        return false;
+      }
 
-    const firstFile = files[0];
-    const url = firstFile.fileUrl && firstFile.fileUrl.startsWith("http")
-      ? firstFile.fileUrl
-      : `${API_ROOT}/${String(firstFile.fileUrl || "").replace(/^\/+/g, "")}`;
+      const status = getStatus(teacher);
+      if (filter === "all") {
+        return true;
+      }
 
-    window.open(url, "_blank", "noopener");
-  }
-
-  function formatDate(value) {
-    if (!value) return "Not specified";
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return value;
-    return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-  }
-
-  const filteredTeachers = teachers.filter(t => {
-    const match = t.email.toLowerCase().includes(search.toLowerCase());
-    if (!match) return false;
-
-    const status = getStatus(t);
-    if (filter === "all") return true;
-    return status === filter;
-  });
+      return status === filter;
+    });
+  }, [teachers, search, filter]);
 
   return (
     <div className="admin-docs-container">
-      <h1>Document Review</h1>
-      <p className="subtitle">Review submissions and approve documents</p>
+      <h1>Initial Evaluation Submissions</h1>
+      <p className="subtitle">Review education records and other supporting documents submitted by teachers.</p>
 
-      {/* Search & Filters */}
       <div className="admin-controls">
         <input
           type="text"
           className="search-input"
           placeholder="Search by email..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(event) => setSearch(event.target.value)}
         />
 
         <div className="filters">
-          {["all", "pending", "approved", "rejected", "incomplete"].map(f => (
+          {STATUS_FILTERS.map((statusKey) => (
             <button
-              key={f}
-              className={`filter-btn ${filter === f ? "active" : ""}`}
-              onClick={() => setFilter(f)}
+              key={statusKey}
+              className={`filter-btn ${filter === statusKey ? "active" : ""}`}
+              onClick={() => setFilter(statusKey)}
             >
-              {f.toUpperCase()}
+              {statusKey.toUpperCase()}
             </button>
           ))}
         </div>
@@ -335,119 +466,327 @@ export default function AdminDocuments() {
         </div>
       </div>
 
-      {/* Teacher cards */}
       <div className="teacher-doc-list">
-        {filteredTeachers.map(t => {
-          const status = getStatus(t);
-          const teacherLabel = t.email || `Teacher ${t.teacherId}`;
-          const documentList = Object.values(t.documents || {});
-          const ipcrfList = t.ipcrf || [];
-          const achievementsList = t.achievements || [];
+        {loading && <p className="empty-section">Loading submissions...</p>}
+        {!loading && filteredTeachers.length === 0 && (
+          <p className="empty-section">No submissions match the selected filters.</p>
+        )}
+
+        {!loading && filteredTeachers.map((teacher) => {
+          const status = getStatus(teacher);
+          const teacherLabel = teacher.email || `Teacher ${teacher.teacherId}`;
+          const educationList = teacher.education || [];
+          const eligibilityList = teacher.eligibility || [];
+          const trainingList = teacher.training || [];
+          const experienceList = teacher.experience || [];
+          const ipcrfList = teacher.ipcrf || [];
+          const achievementsList = teacher.achievements || [];
 
           return (
-            <div key={t.teacherId} className="teacher-collapse-card">
-              <div className="teacher-header" onClick={() => toggleExpand(t.teacherId)}>
+            <div key={teacher.teacherId} className="teacher-collapse-card">
+              <div className="teacher-header" onClick={() => toggleExpand(teacher.teacherId)}>
                 <div>
                   <h3>{teacherLabel}</h3>
-                  <p className="teacher-id">Teacher ID: {t.teacherId}</p>
+                  <p className="teacher-id">Teacher ID: {teacher.teacherId}</p>
                 </div>
                 <span className={`status-badge ${status}`}>{status.toUpperCase()}</span>
               </div>
 
-              {expanded[t.teacherId] && (
+              {expanded[teacher.teacherId] && (
                 <div className="teacher-body">
                   {(() => {
                     const sections = [
                       {
-                        key: "documents",
-                        title: "Required Documents",
+                        key: "education",
+                        title: "Education Records",
                         content: () => (
-                          documentList.length === 0 ? (
-                            <p className="empty-section">No documents submitted.</p>
+                          educationList.length === 0 ? (
+                            <p className="empty-section">No education records submitted.</p>
                           ) : (
-                            documentList.map((d) => (
-                              <div key={d.id} className="doc-row">
-                                <p>
-                                  {d.label}
-                                  {d.docTypeActive === false && (
-                                    <span className="doc-archived-tag">ARCHIVED</span>
-                                  )}
-                                  {d.docTypeActive !== false && d.allowUpload === false && (
-                                    <span className="doc-upload-tag">UPLOADS OFF</span>
-                                  )}
-                                </p>
+                            educationList.map((record) => {
+                              const statusClass = (record.status || "Pending").toLowerCase();
+                              const label = record.status ? record.status.toUpperCase() : "PENDING";
+                              const completionText = record.isCompleted
+                                ? `Completed ${record.yearGraduated || "(year not set)"}`
+                                : `${record.unitsEarned ?? 0} unit(s) earned`;
 
-                                <span className={`doc-status ${d.status}`}>
-                                  {d.status.toUpperCase()}
-                                </span>
-
-                                <div className="doc-actions">
-                                  <button className="doc-btn view-btn"
-                                    onClick={() => window.open(d.driveLink, "_blank")}>
-                                    View
-                                  </button>
-
-                                  <button className="doc-btn approve-btn" onClick={() => approveDoc(d.id)}>
-                                    Approve
-                                  </button>
-
-                                  <button className="doc-btn reject-btn" onClick={() => rejectDoc(d.id)}>
-                                    Reject
-                                  </button>
+                              return (
+                                <div key={record.id} className="doc-row education-row">
+                                  <div className="education-summary">
+                                    <p className="education-degree">
+                                      {record.level} — {record.degreeTitle}
+                                    </p>
+                                    {record.majorSpecialization && (
+                                      <p className="education-meta">Major/Specialization: {record.majorSpecialization}</p>
+                                    )}
+                                    <p className="education-meta">School: {record.school}</p>
+                                    <p className="education-meta">{completionText}</p>
+                                    {!record.isCompleted && record.lastTermAttended && (
+                                      <p className="education-meta">Last Term Attended: {record.lastTermAttended}</p>
+                                    )}
+                                    {record.reviewerComments && (
+                                      <p className="admin-note-text">Reviewer notes: {record.reviewerComments}</p>
+                                    )}
+                                  </div>
+                                  <span className={`doc-status ${statusClass}`}>{label}</span>
+                                  <div className="doc-actions">
+                                    <button
+                                      className="doc-btn view-btn"
+                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                    >
+                                      View
+                                    </button>
+                                    <button
+                                      className="doc-btn approve-btn"
+                                      onClick={() => reviewEducation(record.id, "Approved")}
+                                      disabled={record.status === "Approved"}
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      className="doc-btn reject-btn"
+                                      onClick={() => reviewEducation(record.id, "Rejected")}
+                                      disabled={record.status === "Rejected"}
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
                                 </div>
-                              </div>
-                            ))
+                              );
+                            })
+                          )
+                        )
+                      },
+                      {
+                        key: "eligibility",
+                        title: "Eligibility Records",
+                        content: () => (
+                          eligibilityList.length === 0 ? (
+                            <p className="empty-section">No eligibility records submitted.</p>
+                          ) : (
+                            eligibilityList.map((record) => {
+                              const statusClass = (record.status || "Pending").toLowerCase();
+                              const label = record.status ? record.status.toUpperCase() : "PENDING";
+                              return (
+                                <div key={record.id} className="doc-row eligibility-row">
+                                  <div className="eligibility-summary">
+                                    <p className="eligibility-type">{record.eligibilityType}</p>
+                                    {record.prcLicenseNumber && (
+                                      <p className="eligibility-meta">PRC License No.: {record.prcLicenseNumber}</p>
+                                    )}
+                                    <p className="eligibility-meta">
+                                      Exam Date: {record.examinationDate ? new Date(record.examinationDate).toLocaleDateString() : "Not set"}
+                                    </p>
+                                    {record.rating && (
+                                      <p className="eligibility-meta">Rating: {record.rating}</p>
+                                    )}
+                                    {record.reviewerComments && (
+                                      <p className="admin-note-text">Reviewer notes: {record.reviewerComments}</p>
+                                    )}
+                                  </div>
+                                  <span className={`doc-status ${statusClass}`}>{label}</span>
+                                  <div className="doc-actions">
+                                    <button
+                                      className="doc-btn view-btn"
+                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                    >
+                                      View
+                                    </button>
+                                    <button
+                                      className="doc-btn approve-btn"
+                                      onClick={() => reviewEligibility(record.id, "Approved")}
+                                      disabled={record.status === "Approved"}
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      className="doc-btn reject-btn"
+                                      onClick={() => reviewEligibility(record.id, "Rejected")}
+                                      disabled={record.status === "Rejected"}
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          )
+                        )
+                      },
+                      {
+                        key: "training",
+                        title: "Training Records",
+                        content: () => (
+                          trainingList.length === 0 ? (
+                            <p className="empty-section">No training records submitted.</p>
+                          ) : (
+                            trainingList.map((record) => {
+                              const statusClass = (record.status || "").toLowerCase();
+                              const statusLabel = record.status ? record.status.toUpperCase() : "UNSET";
+                              const details = [record.trainingType, record.level, record.modality]
+                                .filter(Boolean)
+                                .join(" • ") || "--";
+
+                              return (
+                                <div key={record.id} className="doc-row">
+                                  <div>
+                                    <p className="doc-title">{record.title}</p>
+                                    <p className="doc-meta">{record.provider}</p>
+                                    <p className="doc-meta">
+                                      {formatDate(record.startDate)} - {formatDate(record.endDate)}
+                                    </p>
+                                    <p className="doc-meta">Details: {details} • Hours: {record.hours ?? "--"}</p>
+                                    {record.reviewerComments && (
+                                      <p className="admin-note-text">Reviewer notes: {record.reviewerComments}</p>
+                                    )}
+                                  </div>
+                                  <span className={`doc-status ${statusClass}`}>{statusLabel}</span>
+                                  <div className="doc-actions">
+                                    <button
+                                      className="doc-btn view-btn"
+                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                    >
+                                      View
+                                    </button>
+                                    <button
+                                      className="doc-btn approve-btn"
+                                      onClick={() => reviewTraining(record.id, "Approved")}
+                                      disabled={record.status === "Approved"}
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      className="doc-btn reject-btn"
+                                      onClick={() => reviewTraining(record.id, "Rejected")}
+                                      disabled={record.status === "Rejected"}
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          )
+                        )
+                      },
+                      {
+                        key: "experience",
+                        title: "Experience Records",
+                        content: () => (
+                          experienceList.length === 0 ? (
+                            <p className="empty-section">No experience records submitted.</p>
+                          ) : (
+                            experienceList.map((record) => {
+                              const statusClass = (record.status || "").toLowerCase();
+                              const statusLabel = record.status ? record.status.toUpperCase() : "UNSET";
+                              const duration = record.isCurrent
+                                ? `${formatDate(record.startDate)} - Present`
+                                : `${formatDate(record.startDate)} - ${formatDate(record.endDate)}`;
+                              const years = typeof record.yearsOfExperience === "number"
+                                ? `${record.yearsOfExperience.toFixed(2)} yrs`
+                                : "--";
+
+                              return (
+                                <div key={record.id} className="doc-row">
+                                  <div>
+                                    <p className="doc-title">{record.employerName}</p>
+                                    <p className="doc-meta">
+                                      {record.positionTitle} • {record.experienceType} • {record.documentType}
+                                    </p>
+                                    <p className="doc-meta">Duration: {duration} • Years: {years}</p>
+                                    {record.reviewerComments && (
+                                      <p className="admin-note-text">Reviewer notes: {record.reviewerComments}</p>
+                                    )}
+                                  </div>
+                                  <span className={`doc-status ${statusClass}`}>{statusLabel}</span>
+                                  <div className="doc-actions">
+                                    <button
+                                      className="doc-btn view-btn"
+                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                    >
+                                      View
+                                    </button>
+                                    <button
+                                      className="doc-btn approve-btn"
+                                      onClick={() => reviewExperience(record.id, "Approved")}
+                                      disabled={record.status === "Approved"}
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      className="doc-btn reject-btn"
+                                      onClick={() => reviewExperience(record.id, "Rejected")}
+                                      disabled={record.status === "Rejected"}
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })
                           )
                         )
                       },
                       {
                         key: "ipcrf",
-                        title: "IPCRF Records",
+                        title: "Performance (IPCRF)",
                         content: () => (
                           ipcrfList.length === 0 ? (
-                            <p className="empty-section">No IPCRF submitted.</p>
+                            <p className="empty-section">No performance (IPCRF) records submitted.</p>
                           ) : (
-                            ipcrfList.map((ip) => (
-                              <div key={ip.id} className="doc-row">
-                                <p>
-                                  IPCRF {ip.year} — Rating: {ip.rating}
-                                </p>
+                            ipcrfList.map((record) => {
+                              const ratingValue = Number(record.rating);
+                              const ratingText = formatRating(record.rating);
+                              const adjective = Number.isNaN(ratingValue) ? "--" : deriveAdjectival(ratingValue);
+                              const statusLabel = Number.isNaN(ratingValue) ? "--" : derivePerformanceStatus(ratingValue);
+                              const reviewStatus = (record.status || "").toUpperCase() || "PENDING";
+                              const statusClass = (record.status || "pending").toLowerCase();
+                              const evidenceHref = resolveEvidenceLink(record.file_path);
 
-                                <span className={`doc-status ${ip.status}`}>
-                                  {ip.status.toUpperCase()}
-                                </span>
-
-                                <div className="doc-actions">
-                                  <button
-                                    className="doc-btn view-btn"
-                                    onClick={() => {
-                                      const href = `${API_ROOT}/${String(ip.file_path || "").replace(/^\/+/g, "")}`;
-                                      window.open(href, "_blank", "noopener");
-                                    }}
-                                  >
-                                    View
-                                  </button>
-
-                                  <button
-                                    className="doc-btn approve-btn"
-                                    onClick={() => approveIPCRF(ip.id)}
-                                  >
-                                    Approve
-                                  </button>
-
-                                  <button
-                                    className="doc-btn reject-btn"
-                                    onClick={() => rejectIPCRF(ip.id)}
-                                  >
-                                    Reject
-                                  </button>
+                              return (
+                                <div key={record.id} className="doc-row">
+                                  <div className="performance-summary">
+                                    <p className="doc-title">School Year {record.year}</p>
+                                    <p className="doc-meta">Final Rating: {ratingText}</p>
+                                    <p className="doc-meta">Adjectival Rating: {adjective}</p>
+                                    <p className="doc-meta">Performance Status: {statusLabel}</p>
+                                    {record.admin_notes && (
+                                      <p className="admin-note-text">Admin notes: {record.admin_notes}</p>
+                                    )}
+                                  </div>
+                                  <span className={`doc-status ${statusClass}`}>{reviewStatus}</span>
+                                  <div className="doc-actions">
+                                    <button
+                                      className="doc-btn view-btn"
+                                      onClick={() => {
+                                        if (evidenceHref) {
+                                          window.open(evidenceHref, "_blank", "noopener");
+                                        } else {
+                                          toast.info("No evidence link provided.");
+                                        }
+                                      }}
+                                      disabled={!evidenceHref}
+                                    >
+                                      View
+                                    </button>
+                                    <button
+                                      className="doc-btn approve-btn"
+                                      onClick={() => approvePerformance(record.id)}
+                                      disabled={record.status === "approved"}
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      className="doc-btn reject-btn"
+                                      onClick={() => rejectPerformance(record.id)}
+                                      disabled={record.status === "rejected"}
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
                                 </div>
-
-                                {ip.admin_notes && (
-                                  <p className="admin-note-text">Admin notes: {ip.admin_notes}</p>
-                                )}
-                              </div>
-                            ))
+                              );
+                            })
                           )
                         )
                       },
@@ -459,115 +798,58 @@ export default function AdminDocuments() {
                             <p className="empty-section">No achievements submitted.</p>
                           ) : (
                             achievementsList.map((achievement) => {
-                              const statusClass = (achievement.status || "").toLowerCase();
-                              const statusLabel = achievement.status ? achievement.status.toUpperCase() : "UNSET";
+                              const status = (achievement.status || "Pending").toUpperCase();
+                              const statusClass = (achievement.status || "pending").toLowerCase();
+                              const evidenceHref = resolveEvidenceLink(achievement.evidenceLink);
                               const isApproved = achievement.status === "Approved";
                               const isRejected = achievement.status === "Rejected";
+                              const categoryLabel = achievement.category === "Others (Specify)" && achievement.otherCategoryDetail
+                                ? `${achievement.category} – ${achievement.otherCategoryDetail}`
+                                : achievement.category;
 
                               return (
-                                <div key={achievement.id} className="achievement-block">
-                                  <div className="doc-row achievement-summary-row">
-                                    <div>
-                                      <p className="achievement-title">
-                                        {achievement.title}
-                                        <button
-                                          type="button"
-                                          className="details-toggle"
-                                          onClick={() => toggleAchievementDetails(achievement.id)}
-                                        >
-                                          {achievementExpanded[achievement.id] ? "Hide details" : "View details"}
-                                        </button>
-                                      </p>
-                                      <p className="achievement-meta">
-                                        {achievement.category} • {achievement.level} • Role: {achievement.role}
-                                      </p>
-                                      <p className="achievement-meta">
-                                        Submitted {formatDate(achievement.createdAt)} • Achievement Date: {formatDate(achievement.dateOfAchievement)}
-                                      </p>
-                                    </div>
-                                    <span className={`doc-status ${statusClass}`}>
-                                      {statusLabel}
-                                    </span>
-
-                                    <div className="doc-actions">
-                                      <button
-                                        className="doc-btn view-btn"
-                                        onClick={() => viewAchievementEvidence(achievement)}
-                                      >
-                                        View
-                                      </button>
-
-                                      <button
-                                        className="doc-btn approve-btn"
-                                        onClick={() => approveAchievement(achievement.id)}
-                                        disabled={isApproved}
-                                      >
-                                        Approve
-                                      </button>
-
-                                      <button
-                                        className="doc-btn reject-btn"
-                                        onClick={() => rejectAchievement(achievement.id)}
-                                        disabled={isRejected}
-                                      >
-                                        Reject
-                                      </button>
-                                    </div>
+                                <div key={achievement.id} className="doc-row">
+                                  <div>
+                                    <p className="doc-title">{achievement.title}</p>
+                                    <p className="doc-meta">{categoryLabel} • Year: {achievement.year}</p>
+                                    <p className="doc-meta">
+                                      Level: {achievement.level || "Not specified"}
+                                      {achievement.roleContribution ? ` • Role: ${achievement.roleContribution}` : ""}
+                                    </p>
+                                    {achievement.reviewerComments && (
+                                      <p className="admin-note-text">Notes: {achievement.reviewerComments}</p>
+                                    )}
                                   </div>
-
-                                  {achievementExpanded[achievement.id] && (
-                                    <div className="achievement-details">
-                                      <div className="achievement-detail-grid">
-                                        <p><strong>School Year:</strong> {achievement.schoolYear || "Not specified"}</p>
-                                        <p><strong>Quarter:</strong> {achievement.quarter || "Not specified"}</p>
-                                        <p><strong>PPST Domain:</strong> {achievement.ppstDomain}</p>
-                                        {achievement.ppstIndicator && (
-                                          <p><strong>PPST Indicator:</strong> {achievement.ppstIndicator}</p>
-                                        )}
-                                        {achievement.trainingHours && (
-                                          <p><strong>Training Hours:</strong> {achievement.trainingHours}</p>
-                                        )}
-                                        {achievement.issuingOrganization && (
-                                          <p><strong>Issuing Organization:</strong> {achievement.issuingOrganization}</p>
-                                        )}
-                                      </div>
-
-                                      <div className="achievement-description">
-                                        <h5>Summary</h5>
-                                        <p>{achievement.shortDescription || "No short description provided."}</p>
-                                        <h5>Narrative</h5>
-                                        <p>{achievement.detailedNarrative || "No narrative provided."}</p>
-                                      </div>
-
-                                      <div className="achievement-files">
-                                        <h5>Evidence</h5>
-                                        {achievement.files && achievement.files.length > 0 ? (
-                                          <ul>
-                                            {achievement.files.map((file) => {
-                                              const href = file.fileUrl && file.fileUrl.startsWith("http")
-                                                ? file.fileUrl
-                                                : `${API_ROOT}/${String(file.fileUrl || "").replace(/^\/+/g, "")}`;
-
-                                              return (
-                                                <li key={file.id}>
-                                                  <a href={href} target="_blank" rel="noopener noreferrer">
-                                                    {file.fileName || "Attachment"}
-                                                  </a>
-                                                  {file.fileType && <span className="file-type">{file.fileType}</span>}
-                                                </li>
-                                              );
-                                            })}
-                                          </ul>
-                                        ) : (
-                                          <p>No supporting files uploaded.</p>
-                                        )}
-                                      </div>
-
-                                      {achievement.reviewerComments && (
-                                        <p className="admin-note-text">Previous review notes: {achievement.reviewerComments}</p>
-                                      )}
-                                    </div>
-                                  )}
+                                  <span className={`doc-status ${statusClass}`}>{status}</span>
+                                  <div className="doc-actions">
+                                    <button
+                                      className="doc-btn view-btn"
+                                      onClick={() => {
+                                        if (evidenceHref) {
+                                          window.open(evidenceHref, "_blank", "noopener");
+                                        } else {
+                                          toast.info("No evidence link provided.");
+                                        }
+                                      }}
+                                      disabled={!evidenceHref}
+                                    >
+                                      View
+                                    </button>
+                                    <button
+                                      className="doc-btn approve-btn"
+                                      onClick={() => approveAchievement(achievement.id)}
+                                      disabled={isApproved}
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      className="doc-btn reject-btn"
+                                      onClick={() => rejectAchievement(achievement.id)}
+                                      disabled={isRejected}
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
                                 </div>
                               );
                             })
@@ -578,10 +860,8 @@ export default function AdminDocuments() {
 
                     const activeSections = sections.filter((section) => visibleSections[section.key]);
 
-                    if (activeSections.length === 0) {
-                      return (
-                        <p className="empty-section">No sections selected. Enable a section above to view submissions.</p>
-                      );
+                    if (!activeSections.length) {
+                      return <p className="empty-section">No sections selected. Enable a section above to view submissions.</p>;
                     }
 
                     return activeSections.map((section, index) => (

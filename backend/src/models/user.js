@@ -8,6 +8,26 @@ module.exports = (sequelize, DataTypes) => {
       User.hasMany(models.TeacherDocument, {
         foreignKey: "teacherId",
       });
+
+      User.hasMany(models.TeacherEducation, {
+        foreignKey: "teacherId",
+        as: "educations"
+      });
+
+      User.hasMany(models.TeacherEligibility, {
+        foreignKey: "teacherId",
+        as: "eligibilities"
+      });
+
+      User.hasMany(models.TeacherTraining, {
+        foreignKey: "teacherId",
+        as: "trainings"
+      });
+
+      User.hasMany(models.TeacherExperience, {
+        foreignKey: "teacherId",
+        as: "experiences"
+      });
     }
   }
 

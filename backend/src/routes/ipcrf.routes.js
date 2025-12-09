@@ -1,7 +1,13 @@
 const express = require("express");
 const router = express.Router();
 
-const { upload } = require("../middleware/multer");
+const auth = require("../middleware/auth.middleware");
+const validate = require("../middleware/validate.middleware");
+const {
+  createIPCRFSchema,
+  updateIPCRFSchema,
+  rejectIPCRFSchema
+} = require("../validators/ipcrf.validators");
 
 const {
   uploadIPCRF,
@@ -13,19 +19,19 @@ const {
 } = require("../controllers/ipcrf.controller");
 
 // Teacher uploads
-router.post("/upload", upload.single("file"), uploadIPCRF);
+router.post("/upload", auth, validate(createIPCRFSchema), uploadIPCRF);
 
 // Teacher resubmit rejected record
-router.put("/:id/resubmit", upload.single("file"), resubmitIPCRF);
+router.put("/:id/resubmit", auth, validate(updateIPCRFSchema), resubmitIPCRF);
 
 // Teacher personal records
-router.get("/teacher/:teacherId", getTeacherIPCRF);
+router.get("/teacher/:teacherId", auth, getTeacherIPCRF);
 
 // Admin: fetch all IPCRF
-router.get("/admin/all", getAllIPCRFRecords);
+router.get("/admin/all", auth, getAllIPCRFRecords);
 
 // Admin approval
-router.put("/:id/approve", approveIPCRF);
-router.put("/:id/reject", rejectIPCRF);
+router.put("/:id/approve", auth, approveIPCRF);
+router.put("/:id/reject", auth, validate(rejectIPCRFSchema), rejectIPCRF);
 
 module.exports = router;

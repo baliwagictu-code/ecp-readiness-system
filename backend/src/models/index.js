@@ -27,7 +27,8 @@ fs.readdirSync(__dirname)
     return (
       file.indexOf(".") !== 0 &&
       file !== basename &&
-      file.slice(-3) === ".js"
+      file.slice(-3) === ".js" &&
+      file !== "achievementfile.js"
     );
   })
   .forEach((file) => {

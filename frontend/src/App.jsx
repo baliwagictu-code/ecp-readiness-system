@@ -16,13 +16,15 @@ import AssessorLayout from "./views/layouts/AssessorLayout";
 // TEACHER PAGES
 import Dashboard from "./views/teacher/Dashboard";
 import Achievements from "./views/teacher/Achievements";
-import AddAchievement from "./views/teacher/AddAchievement";
-import AchievementDetails from "./views/teacher/AchievementDetails";
-import IPCRFUpload from "./views/teacher/IPCRFUpload";
 import ReadinessChecker from "./views/teacher/ReadinessChecker";
 import Profile from "./views/teacher/Profile";
 import Documents from "./views/teacher/Documents";
 import TeacherIER from "./views/teacher/TeacherIER";
+import Education from "./views/teacher/Education";
+import Eligibility from "./views/teacher/Eligibility";
+import Training from "./views/teacher/Training";
+import Performance from "./views/teacher/Performance";
+import Experience from "./views/teacher/Experience";
 
 // ADMIN PAGES
 import AdminDashboard from "./views/admin/AdminDashboard";
@@ -58,11 +60,14 @@ function App() {
             <Route element={<MainLayout />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/achievements" element={<Achievements />} />
-              <Route path="/add-achievement" element={<AddAchievement />} />
-              <Route path="/achievement/:id" element={<AchievementDetails />} />
-              <Route path="/ipcrf" element={<IPCRFUpload />} />
+              <Route path="/performance" element={<Performance />} />
+              <Route path="/ipcrf" element={<Performance />} />
               <Route path="/readiness" element={<ReadinessChecker />} />
               <Route path="/documents" element={<Documents />} />
+              <Route path="/education" element={<Education />} />
+              <Route path="/eligibility" element={<Eligibility />} />
+              <Route path="/training" element={<Training />} />
+              <Route path="/experience" element={<Experience />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/ier" element={<TeacherIER />} />
             </Route>

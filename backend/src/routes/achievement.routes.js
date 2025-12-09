@@ -4,7 +4,6 @@ const router = express.Router();
 const auth = require("../middleware/auth.middleware");
 const role = require("../middleware/role.middleware");
 const validate = require("../middleware/validate.middleware");
-const upload = require("../middleware/achievements-upload.middleware");
 
 const {
   createAchievement,
@@ -12,7 +11,6 @@ const {
   getAchievementById,
   updateAchievement,
   deleteAchievement,
-  uploadEvidence,
   listPendingAchievements,
   reviewAchievement
 } = require("../controllers/achievement.controller");
@@ -29,7 +27,6 @@ router.get("/my", auth, role("teacher"), listTeacherAchievements);
 router.get("/:id", auth, getAchievementById);
 router.put("/:id", auth, role("teacher"), validate(updateAchievementSchema), updateAchievement);
 router.delete("/:id", auth, role("teacher"), deleteAchievement);
-router.post("/:id/upload", auth, role("teacher"), upload.array("files", 5), uploadEvidence);
 
 // Admin endpoints
 router.get("/admin/pending", auth, role("admin"), listPendingAchievements);
