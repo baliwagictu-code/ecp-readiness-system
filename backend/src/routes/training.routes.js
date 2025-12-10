@@ -18,6 +18,7 @@ router.put(
   validate(updateTrainingSchema),
   controller.updateTraining
 );
+router.delete("/teacher/training/:id", auth, controller.deleteTraining);
 
 // Admin endpoints
 router.get("/admin/training", auth, controller.adminListTrainings);

@@ -25,6 +25,7 @@ export const EDUCATION_LEVELS = [
 
 export const createEducation = (payload) => api.post("/teacher/education", payload);
 export const updateEducation = (id, payload) => api.put(`/teacher/education/${id}`, payload);
+export const deleteEducation = (id) => api.delete(`/teacher/education/${id}`);
 export const listMyEducation = () => api.get("/teacher/education");
 
 export const adminListEducation = () => api.get("/admin/education");

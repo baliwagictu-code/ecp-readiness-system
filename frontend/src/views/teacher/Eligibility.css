@@ -78,7 +78,8 @@
 }
 
 .primary-btn,
-.secondary-btn {
+.secondary-btn,
+.table-btn {
   min-width: 110px;
   padding: 0.6rem 1.25rem;
   border-radius: 10px;
@@ -110,7 +111,8 @@
 }
 
 .primary-btn:disabled,
-.secondary-btn:disabled {
+.secondary-btn:disabled,
+.table-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
   transform: none;
@@ -188,6 +190,30 @@
   font-weight: 600;
 }
 
+.table-btn {
+  min-width: 80px;
+  background: #f1f5f9;
+  color: #1e293b;
+}
+
+.table-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.table-btn.danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.table-btn.danger:hover:not(:disabled) {
+  transform: translateY(-1px);
+  color: #7f1d1d;
+}
+
+.records-table td .table-btn + .table-btn {
+  margin-left: 0.5rem;
+}
+
 .status-badge.small {
   display: inline-flex;
   align-items: center;
@@ -219,20 +245,6 @@
 .link {
   color: #1e4c8a;
   font-weight: 600;
-}
-
-.link-button {
-  background: none;
-  border: none;
-  color: #1e4c8a;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-}
-
-.link-button:disabled {
-  color: #94a3b8;
-  cursor: not-allowed;
 }
 
 @media (max-width: 768px) {

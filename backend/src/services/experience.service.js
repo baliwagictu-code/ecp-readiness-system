@@ -1,10 +1,12 @@
 const { TeacherExperience, User } = require("../models");
 const { calculateYears } = require("../models/teacherexperience");
+const documentActionLogService = require("./documentactionlogs.service");
 
 const STATUS_IMMUTABLE = "Approved";
 
-function requireRole(req, res, role) {
-  if (req.user?.role !== role) {
+function requireRoles(req, res, ...roles) {
+  const allowed = roles.flat();
+  if (!allowed.includes(req.user?.role)) {
     res.status(403).json({ message: "Forbidden" });
     return false;
   }
@@ -37,7 +39,7 @@ function formatRecord(record) {
 }
 
 exports.listTeacherExperiences = async (req, res) => {
-  if (!requireRole(req, res, "teacher")) return;
+  if (!requireRoles(req, res, "teacher")) return;
 
   try {
     const records = await TeacherExperience.findAll({
@@ -52,7 +54,7 @@ exports.listTeacherExperiences = async (req, res) => {
 };
 
 exports.createExperience = async (req, res) => {
-  if (!requireRole(req, res, "teacher")) return;
+  if (!requireRoles(req, res, "teacher")) return;
 
   try {
     const payload = normalizePayload(req.body, req.user.id);
@@ -68,7 +70,7 @@ exports.createExperience = async (req, res) => {
 };
 
 exports.updateExperience = async (req, res) => {
-  if (!requireRole(req, res, "teacher")) return;
+  if (!requireRoles(req, res, "teacher")) return;
 
   try {
     const record = await TeacherExperience.findByPk(req.params.id);
@@ -95,7 +97,7 @@ exports.updateExperience = async (req, res) => {
 };
 
 exports.adminListExperiences = async (req, res) => {
-  if (!requireRole(req, res, "admin")) return;
+  if (!requireRoles(req, res, "admin", "assessor")) return;
 
   try {
     const records = await TeacherExperience.findAll({
@@ -116,7 +118,7 @@ exports.adminListExperiences = async (req, res) => {
 };
 
 exports.adminReviewExperience = async (req, res) => {
-  if (!requireRole(req, res, "admin")) return;
+  if (!requireRoles(req, res, "admin", "assessor")) return;
 
   try {
     const record = await TeacherExperience.findByPk(req.params.id);
@@ -132,7 +134,55 @@ exports.adminReviewExperience = async (req, res) => {
       reviewerComments: reviewerComments || null
     });
 
+    try {
+      await documentActionLogService.createLog({
+        teacherId: record.teacherId,
+        actorId: req.user.id,
+        actorRole: req.user.role,
+        section: "experience",
+        action: status.toLowerCase(),
+        details: reviewerComments ? `Status set to ${status}. Notes: ${reviewerComments}` : `Status set to ${status}`
+      });
+    } catch (logError) {
+      console.error("experience review log error:", logError);
+    }
+
     res.json(formatRecord(record));
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.deleteExperience = async (req, res) => {
+  if (!requireRoles(req, res, "teacher")) return;
+
+  try {
+    const record = await TeacherExperience.findByPk(req.params.id);
+
+    if (!record || record.teacherId !== req.user.id) {
+      return res.status(404).json({ message: "Experience record not found" });
+    }
+
+    if (record.status !== "Rejected") {
+      return res.status(400).json({ message: "Only rejected records can be deleted" });
+    }
+
+    await record.destroy();
+
+    try {
+      await documentActionLogService.createLog({
+        teacherId: req.user.id,
+        actorId: req.user.id,
+        actorRole: req.user.role,
+        section: "experience",
+        action: "deleted",
+        details: `Deleted rejected experience record ${record.id}`
+      });
+    } catch (logError) {
+      console.error("experience delete log error:", logError);
+    }
+
+    res.json({ message: "Experience record deleted" });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

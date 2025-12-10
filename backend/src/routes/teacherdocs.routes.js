@@ -6,6 +6,7 @@ const controller = require("../controllers/teacherdocs.controller");
 // Teacher routes
 router.post("/teacher/document/:docType", auth, controller.submitDocument);
 router.get("/teacher/documents", auth, controller.getTeacherDocuments);
+router.delete("/teacher/document/:id", auth, controller.deleteTeacherDocument);
 
 // Admin routes
 router.get("/admin/documents", auth, controller.getAllDocuments);

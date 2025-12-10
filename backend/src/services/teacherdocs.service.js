@@ -1,4 +1,18 @@
 const { TeacherDocument, DocumentType, User } = require("../models");
+const documentActionLogService = require("./documentactionlogs.service");
+
+async function logDocumentAction({ teacherId, actor, docType, action, details }) {
+  if (!actor || !actor.id) return;
+
+  await documentActionLogService.createLog({
+    teacherId,
+    actorId: actor.id,
+    actorRole: actor.role,
+    section: docType,
+    action,
+    details
+  });
+}
 
 // ========== TEACHER: Get all documents submitted ==========
 exports.getTeacherDocuments = async (req, res) => {
@@ -50,6 +64,14 @@ exports.submitDocument = async (req, res) => {
       existing.adminFeedback = "";
       await existing.save();
 
+      await logDocumentAction({
+        teacherId,
+        actor: { id: req.user.id, role: req.user.role },
+        docType,
+        action: "updated_submission",
+        details: `Updated ${docDefinition.label || docType}`
+      });
+
       return res.json({ message: "Document updated.", document: existing });
     }
 
@@ -61,8 +83,48 @@ exports.submitDocument = async (req, res) => {
       adminFeedback: "",
     });
 
+    await logDocumentAction({
+      teacherId,
+      actor: { id: req.user.id, role: req.user.role },
+      docType,
+      action: "submitted",
+      details: `Submitted ${docDefinition.label || docType}`
+    });
+
     return res.json({ message: "Document submitted.", document: newDoc });
   } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+exports.deleteTeacherDocument = async (req, res) => {
+  try {
+    const teacherId = req.user.id;
+    const doc = await TeacherDocument.findByPk(req.params.id);
+
+    if (!doc || doc.teacherId !== teacherId) {
+      return res.status(404).json({ message: "Document not found" });
+    }
+
+    if (doc.status !== "rejected") {
+      return res.status(400).json({ message: "Only rejected documents can be deleted" });
+    }
+
+    const docDefinition = await DocumentType.findOne({ where: { docType: doc.docType } });
+
+    await doc.destroy();
+
+    await logDocumentAction({
+      teacherId,
+      actor: { id: req.user.id, role: req.user.role },
+      docType: doc.docType,
+      action: "deleted",
+      details: `Deleted rejected ${docDefinition?.label || doc.docType}`
+    });
+
+    return res.json({ message: "Document deleted" });
+  } catch (err) {
+    console.error(err);
     return res.status(500).json({ message: err.message });
   }
 };
@@ -98,6 +160,14 @@ exports.approveDocument = async (req, res) => {
     doc.adminFeedback = "";
     await doc.save();
 
+    await logDocumentAction({
+      teacherId: doc.teacherId,
+      actor: { id: req.user.id, role: req.user.role },
+      docType: doc.docType,
+      action: "approved",
+      details: `Approved ${doc.docType}`
+    });
+
     return res.json({ message: "Document approved" });
   } catch (err) {
     return res.status(500).json({ message: err.message });
@@ -116,6 +186,14 @@ exports.rejectDocument = async (req, res) => {
     doc.status = "rejected";
     doc.adminFeedback = req.body.adminFeedback || "";
     await doc.save();
+
+    await logDocumentAction({
+      teacherId: doc.teacherId,
+      actor: { id: req.user.id, role: req.user.role },
+      docType: doc.docType,
+      action: "rejected",
+      details: `Rejected ${doc.docType}${doc.adminFeedback ? ` (${doc.adminFeedback})` : ""}`
+    });
 
     return res.json({ message: "Document rejected" });
   } catch (err) {

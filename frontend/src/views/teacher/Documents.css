@@ -27,7 +27,7 @@
   border: 1px solid #e7e7e7;
   max-width: 720px;
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 
 .doc-section {
@@ -93,18 +93,29 @@
   margin-top: 12px;
   font-weight: 600;
   color: #1e4c8a;
+  text-transform: uppercase;
+  font-size: 0.85rem;
 }
 
 .doc-status.approved {
   color: #2e7d32;
 }
 
-.doc-status.pending {
-  color: #f0ad4e;
+.doc-status.pending,
+.doc-status.returned {
+  color: #f59e0b;
+}
+
+.doc-status.not-submitted {
+  color: #475569;
 }
 
 .doc-status.rejected {
   color: #d9534f;
+}
+
+.doc-status[title] {
+  cursor: help;
 }
 
 .feedback {
@@ -113,31 +124,67 @@
   font-size: 14px;
 }
 
-.submit-btn {
+.doc-actions {
+  display: flex;
+  gap: 0.75rem;
   margin-top: 18px;
-  width: 100%;
-  padding: 12px;
-  background: #1e4c8a;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s ease;
+  flex-wrap: wrap;
 }
 
-.submit-btn:hover {
+.submit-btn,
+.delete-btn {
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease;
+}
+
+.submit-btn {
+  background: #1e4c8a;
+  color: #fff;
+  box-shadow: 0 10px 18px rgba(30, 76, 138, 0.18);
+}
+
+.submit-btn:hover:not(:disabled) {
   background: #163a6a;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 22px rgba(30, 76, 138, 0.2);
 }
 
 .submit-btn:disabled {
   background: #b6bfd3;
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.delete-btn {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.delete-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  color: #7f1d1d;
+}
+
+.delete-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .empty-state {
   margin: 12px 0 4px;
+  color: #6b7280;
+  font-style: italic;
+}
+
+.loading-text {
+  margin: 0;
   color: #6b7280;
   font-style: italic;
 }

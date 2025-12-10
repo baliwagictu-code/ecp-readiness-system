@@ -5,6 +5,7 @@ import {
   listPerformanceRecords,
   createPerformanceRecord,
   resubmitPerformanceRecord,
+  deletePerformanceRecord,
   API_ROOT
 } from "../../services/performanceApi";
 
@@ -50,6 +51,7 @@ export default function Performance() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   const teacherId = localStorage.getItem("userId");
 
@@ -181,6 +183,28 @@ export default function Performance() {
     [records]
   );
 
+  async function handleDelete(record) {
+    if (!record || deletingId) return;
+    const confirmed = window.confirm("Delete this IPCRF record? This action cannot be undone.");
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(record.id);
+      await deletePerformanceRecord(record.id);
+      if (editingRecord?.id === record.id) {
+        resetForm();
+      }
+      toast.success("Performance record deleted");
+      await refreshRecords();
+    } catch (error) {
+      console.error(error);
+      const message = error.response?.data?.message || "Failed to delete performance record";
+      toast.error(message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="performance-page">
       <header className="performance-header">
@@ -274,9 +298,10 @@ export default function Performance() {
       <section className="performance-records">
         <header className="section-header">
           <h2>Submitted Performance Records</h2>
-          {hasRejectedRecords && (
-            <span className="hint-text">Rejected records must be updated and resubmitted with revised information.</span>
-          )}
+          <span className="hint-text">
+            Only records marked Rejected can be edited or deleted.
+            {hasRejectedRecords ? " Select a rejected entry to make changes." : " Await the review decision before updating."}
+          </span>
         </header>
 
         {loading ? (
@@ -305,6 +330,7 @@ export default function Performance() {
                   const reviewStatus = record.status ? record.status.toUpperCase() : "PENDING";
                   const evidenceHref = resolveEvidenceLink(record.file_path);
                   const canEdit = record.status === "rejected";
+                  const canDelete = record.status === "rejected";
 
                   return (
                     <tr key={record.id}>
@@ -326,9 +352,24 @@ export default function Performance() {
                       </td>
                       <td>
                         {canEdit ? (
-                          <button type="button" className="table-btn" onClick={() => handleEdit(record)}>
-                            Edit
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="table-btn"
+                              onClick={() => handleEdit(record)}
+                              disabled={deletingId === record.id}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="table-btn danger"
+                              onClick={() => handleDelete(record)}
+                              disabled={deletingId === record.id}
+                            >
+                              {deletingId === record.id ? "Deleting..." : "Delete"}
+                            </button>
+                          </>
                         ) : (
                           "—"
                         )}

@@ -1,5 +1,6 @@
 const { Achievement, User, Sequelize } = require("../models");
 const { Op } = Sequelize;
+const documentActionLogService = require("../services/documentactionlogs.service");
 
 const OTHER_CATEGORY = "Others (Specify)";
 
@@ -102,6 +103,20 @@ exports.deleteAchievement = async (req, res) => {
   }
 
   await achievement.destroy();
+
+  try {
+    await documentActionLogService.createLog({
+      teacherId: req.user.id,
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      section: "achievements",
+      action: "deleted",
+      details: `Deleted rejected achievement ${achievement.id}`
+    });
+  } catch (logError) {
+    console.error("achievement delete log error:", logError);
+  }
+
   res.status(204).send();
 };
 
@@ -150,5 +165,19 @@ exports.reviewAchievement = async (req, res) => {
   achievement.reviewerComments = reviewer_comments || null;
 
   await achievement.save();
+
+  try {
+    await documentActionLogService.createLog({
+      teacherId: achievement.teacherId,
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      section: "achievements",
+      action: (status || "reviewed").toLowerCase(),
+      details: reviewer_comments ? `Status set to ${status}. Notes: ${reviewer_comments}` : `Status set to ${status}`
+    });
+  } catch (logError) {
+    console.error("achievement review log error:", logError);
+  }
+
   res.json(achievement);
 };

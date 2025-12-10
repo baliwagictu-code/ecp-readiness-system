@@ -7,7 +7,8 @@ import {
   TRAINING_MODALITIES,
   listMyTraining,
   createTraining,
-  updateTraining
+  updateTraining,
+  deleteTraining
 } from "../../services/trainingApi";
 
 const INITIAL_FORM = {
@@ -39,6 +40,7 @@ export default function Training() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
     refreshRecords();
@@ -178,10 +180,33 @@ export default function Training() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const hasPendingEdits = useMemo(
-    () => records.some((record) => ["Pending", "Returned"].includes(record.status)),
+  const hasRejectedRecords = useMemo(
+    () => records.some((record) => record.status === "Rejected"),
     [records]
   );
+
+  async function handleDelete(record) {
+    if (deletingId) return;
+    const confirmed = window.confirm("Delete this training record? This action cannot be undone.");
+    if (!confirmed) return;
+
+    setDeletingId(record.id);
+
+    try {
+      await deleteTraining(record.id);
+      if (editingId === record.id) {
+        resetForm();
+      }
+      toast.success("Training record deleted");
+      await refreshRecords();
+    } catch (error) {
+      console.error(error);
+      const message = error.response?.data?.message || "Failed to delete training record";
+      toast.error(message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <div className="training-page">
@@ -323,11 +348,10 @@ export default function Training() {
       <section className="training-records">
         <header className="section-header">
           <h2>Submitted Training Records</h2>
-          {hasPendingEdits && (
-            <span className="hint-text">
-              Records marked Pending or Returned remain editable until approved.
-            </span>
-          )}
+          <span className="hint-text">
+            Only records marked Rejected can be edited or deleted.
+            {hasRejectedRecords ? " Select a rejected entry to make changes." : " Await the review decision before updating."}
+          </span>
         </header>
 
         {loading ? (
@@ -350,8 +374,10 @@ export default function Training() {
               </thead>
               <tbody>
                 {records.map((record) => {
-                  const isEditable = ["Pending", "Returned", "Rejected"].includes(record.status);
                   const statusLabel = record.status || "Pending";
+                  const isRejected = statusLabel === "Rejected";
+                  const canEdit = isRejected;
+                  const canDelete = isRejected;
                   const details = [record.trainingType, record.level, record.modality].filter(Boolean).join(" • ") || "--";
 
                   return (
@@ -381,9 +407,19 @@ export default function Training() {
                           type="button"
                           className="table-btn"
                           onClick={() => handleEdit(record)}
-                          disabled={!isEditable}
+                          disabled={!canEdit}
+                          title={canEdit ? "Edit rejected record" : "Only rejected records can be edited"}
                         >
                           Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="table-btn danger"
+                          onClick={() => handleDelete(record)}
+                          disabled={!canDelete || deletingId === record.id}
+                          title={canDelete ? "Delete rejected record" : "Only rejected records can be deleted"}
+                        >
+                          {deletingId === record.id ? "Deleting..." : "Delete"}
                         </button>
                       </td>
                     </tr>

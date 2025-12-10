@@ -5,7 +5,8 @@ import {
   EDUCATION_LEVELS,
   listMyEducation,
   createEducation,
-  updateEducation
+  updateEducation,
+  deleteEducation
 } from "../../services/educationApi";
 
 const INITIAL_FORM = {
@@ -21,11 +22,12 @@ const INITIAL_FORM = {
 };
 
 export default function Education() {
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [form, setForm] = useState({ ...INITIAL_FORM });
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
     refreshRecords();
@@ -47,7 +49,7 @@ export default function Education() {
   }
 
   function resetForm() {
-    setForm(INITIAL_FORM);
+    setForm({ ...INITIAL_FORM });
     setEditingId(null);
   }
 
@@ -161,10 +163,33 @@ export default function Education() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const hasPendingEdits = useMemo(
-    () => records.some((record) => ["Pending", "Returned"].includes(record.status)),
+  const hasRejectedRecords = useMemo(
+    () => records.some((record) => (record.status || "").toLowerCase() === "rejected"),
     [records]
   );
+
+  async function handleDelete(record) {
+    if (deletingId) return;
+    const confirmDelete = window.confirm("Delete this education record? This action cannot be undone.");
+    if (!confirmDelete) return;
+
+    setDeletingId(record.id);
+
+    try {
+      await deleteEducation(record.id);
+      if (editingId === record.id) {
+        resetForm();
+      }
+      toast.success("Education record deleted.");
+      await refreshRecords();
+    } catch (error) {
+      console.error(error);
+      const message = error.response?.data?.message || "Failed to delete education record";
+      toast.error(message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <div className="education-page">
@@ -335,11 +360,10 @@ export default function Education() {
       <section className="education-records">
         <header className="section-header">
           <h2>Submitted Education Records</h2>
-          {hasPendingEdits && (
-            <span className="hint-text">
-              Records marked as Pending or Returned can still be updated until approved by the admin.
-            </span>
-          )}
+          <span className="hint-text">
+            Only records marked Rejected can be edited or deleted.
+            {hasRejectedRecords ? " Select a rejected entry to make changes." : " Await the review decision before updating."}
+          </span>
         </header>
 
         {loading ? (
@@ -362,7 +386,11 @@ export default function Education() {
               </thead>
               <tbody>
                 {records.map((record) => {
-                  const isEditable = ["Pending", "Returned", "Rejected"].includes(record.status);
+                  const statusLabel = record.status || "Pending";
+                  const normalizedStatus = statusLabel.toLowerCase();
+                  const isRejected = normalizedStatus === "rejected";
+                  const canEdit = isRejected;
+                  const canDelete = isRejected;
                   const completionText = record.isCompleted
                     ? `Completed ${record.yearGraduated || "(Year not set)"}`
                     : `${record.unitsEarned ?? 0} unit(s) earned`;
@@ -397,18 +425,28 @@ export default function Education() {
                         </a>
                       </td>
                       <td>
-                        <span className={`status-badge small ${record.status?.toLowerCase() || "pending"}`}>
-                          {(record.status || "Pending").toUpperCase()}
+                        <span className={`status-badge small ${normalizedStatus || "pending"}`}>
+                          {statusLabel.toUpperCase()}
                         </span>
                       </td>
                       <td>
                         <button
                           type="button"
-                          className="link-button"
+                          className="table-btn"
                           onClick={() => handleEdit(record)}
-                          disabled={!isEditable}
+                          disabled={!canEdit}
+                          title={canEdit ? "Edit rejected record" : "Only rejected records can be edited"}
                         >
                           Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="table-btn danger"
+                          onClick={() => handleDelete(record)}
+                          disabled={!canDelete || deletingId === record.id}
+                          title={canDelete ? "Delete rejected record" : "Only rejected records can be deleted"}
+                        >
+                          {deletingId === record.id ? "Deleting..." : "Delete"}
                         </button>
                       </td>
                     </tr>

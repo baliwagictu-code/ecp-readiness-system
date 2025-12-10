@@ -1,7 +1,9 @@
 const { TeacherEducation, User } = require("../models");
+const documentActionLogService = require("./documentactionlogs.service");
 
-function requireRole(req, res, role) {
-  if (req.user?.role !== role) {
+function requireRoles(req, res, ...roles) {
+  const allowed = roles.flat();
+  if (!allowed.includes(req.user?.role)) {
     res.status(403).json({ message: "Forbidden" });
     return false;
   }
@@ -42,7 +44,7 @@ function normalizePayload(body, teacherId) {
 }
 
 exports.listTeacherEducation = async (req, res) => {
-  if (!requireRole(req, res, "teacher")) return;
+  if (!requireRoles(req, res, "teacher")) return;
 
   try {
     const records = await TeacherEducation.findAll({
@@ -57,7 +59,7 @@ exports.listTeacherEducation = async (req, res) => {
 };
 
 exports.createEducation = async (req, res) => {
-  if (!requireRole(req, res, "teacher")) return;
+  if (!requireRoles(req, res, "teacher")) return;
 
   try {
     const payload = normalizePayload(req.body, req.user.id);
@@ -73,7 +75,7 @@ exports.createEducation = async (req, res) => {
 };
 
 exports.updateEducation = async (req, res) => {
-  if (!requireRole(req, res, "teacher")) return;
+  if (!requireRoles(req, res, "teacher")) return;
 
   try {
     const record = await TeacherEducation.findByPk(req.params.id);
@@ -101,7 +103,7 @@ exports.updateEducation = async (req, res) => {
 };
 
 exports.adminListEducation = async (req, res) => {
-  if (!requireRole(req, res, "admin")) return;
+  if (!requireRoles(req, res, "admin", "assessor")) return;
 
   try {
     const records = await TeacherEducation.findAll({
@@ -122,7 +124,7 @@ exports.adminListEducation = async (req, res) => {
 };
 
 exports.adminReviewEducation = async (req, res) => {
-  if (!requireRole(req, res, "admin")) return;
+  if (!requireRoles(req, res, "admin", "assessor")) return;
 
   try {
     const record = await TeacherEducation.findByPk(req.params.id);
@@ -138,7 +140,55 @@ exports.adminReviewEducation = async (req, res) => {
       reviewerComments: reviewerComments || null
     });
 
+    try {
+      await documentActionLogService.createLog({
+        teacherId: record.teacherId,
+        actorId: req.user.id,
+        actorRole: req.user.role,
+        section: "education",
+        action: status.toLowerCase(),
+        details: reviewerComments ? `Status set to ${status}. Notes: ${reviewerComments}` : `Status set to ${status}`
+      });
+    } catch (logError) {
+      console.error("education review log error:", logError);
+    }
+
     res.json(record);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.deleteEducation = async (req, res) => {
+  if (!requireRoles(req, res, "teacher")) return;
+
+  try {
+    const record = await TeacherEducation.findByPk(req.params.id);
+
+    if (!record || record.teacherId !== req.user.id) {
+      return res.status(404).json({ message: "Education record not found" });
+    }
+
+    if (record.status !== "Rejected") {
+      return res.status(400).json({ message: "Only rejected records can be deleted" });
+    }
+
+    await record.destroy();
+
+    try {
+      await documentActionLogService.createLog({
+        teacherId: req.user.id,
+        actorId: req.user.id,
+        actorRole: req.user.role,
+        section: "education",
+        action: "deleted",
+        details: `Deleted rejected education record ${record.id}`
+      });
+    } catch (logError) {
+      console.error("education delete log error:", logError);
+    }
+
+    res.json({ message: "Education record deleted" });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

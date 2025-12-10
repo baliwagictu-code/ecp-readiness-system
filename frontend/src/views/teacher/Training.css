@@ -201,6 +201,20 @@
   transform: translateY(-1px);
 }
 
+.table-btn.danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.table-btn.danger:hover:not(:disabled) {
+  transform: translateY(-1px);
+  color: #7f1d1d;
+}
+
+.records-table td .table-btn + .table-btn {
+  margin-left: 0.5rem;
+}
+
 .status-badge.small {
   display: inline-flex;
   align-items: center;

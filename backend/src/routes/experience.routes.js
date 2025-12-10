@@ -23,6 +23,7 @@ router.put(
   validate(updateExperienceSchema),
   controller.updateExperience
 );
+router.delete("/teacher/experience/:id", auth, controller.deleteExperience);
 
 // Admin endpoints
 router.get("/admin/experience", auth, controller.adminListExperiences);

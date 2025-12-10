@@ -44,9 +44,12 @@ export const TRAINING_MODALITIES = [
 export const listMyTraining = () => api.get("/teacher/training");
 export const createTraining = (payload) => api.post("/teacher/training", payload);
 export const updateTraining = (id, payload) => api.put(`/teacher/training/${id}`, payload);
+export const deleteTraining = (id) => api.delete(`/teacher/training/${id}`);
 
 export const adminListTraining = () => api.get("/admin/training");
 export const adminReviewTraining = (id, payload) => api.put(`/admin/training/${id}/review`, payload);
+
+export const assessorReviewTraining = adminReviewTraining;
 
 export { API_ROOT };
 

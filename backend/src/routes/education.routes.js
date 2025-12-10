@@ -13,6 +13,7 @@ const {
 router.get("/teacher/education", auth, controller.listTeacherEducation);
 router.post("/teacher/education", auth, validate(createEducationSchema), controller.createEducation);
 router.put("/teacher/education/:id", auth, validate(updateEducationSchema), controller.updateEducation);
+router.delete("/teacher/education/:id", auth, controller.deleteEducation);
 
 // Admin endpoints
 router.get("/admin/education", auth, controller.adminListEducation);

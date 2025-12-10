@@ -1,77 +1,103 @@
 import "./Documents.css";
-import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import {
+  listDocumentTypes,
+  listTeacherDocuments,
+  submitTeacherDocument,
+  deleteTeacherDocument
+} from "../../services/teacherDocumentsApi";
 
 export default function Documents() {
-  const token = localStorage.getItem("token");
-
   const [docTypes, setDocTypes] = useState([]);
   const [existingDocs, setExistingDocs] = useState([]);
   const [driveLinks, setDriveLinks] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [savingDocType, setSavingDocType] = useState(null);
+  const [deletingDocId, setDeletingDocId] = useState(null);
 
-  // Load document types + teacher submissions
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const typeRes = await axios.get("http://localhost:5000/api/document-types?includeInactive=true");
-        setDocTypes(typeRes.data);
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [typeRes, docRes] = await Promise.all([
+        listDocumentTypes({ includeInactive: true }),
+        listTeacherDocuments()
+      ]);
 
-        const docRes = await axios.get("http://localhost:5000/api/teacher/documents", {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        setExistingDocs(docRes.data);
+      const types = Array.isArray(typeRes.data) ? typeRes.data : [];
+      const docs = Array.isArray(docRes.data) ? docRes.data : [];
 
-        // Pre-fill existing links
-        const initialLinks = {};
-        docRes.data.forEach(doc => {
-          initialLinks[doc.docType] = doc.driveLink;
-        });
-        setDriveLinks(initialLinks);
+      setDocTypes(types);
+      setExistingDocs(docs);
 
-      } catch (err) {
-        toast.error("Failed to load documents");
-      }
+      const initialLinks = {};
+      docs.forEach((doc) => {
+        initialLinks[doc.docType] = doc.driveLink || "";
+      });
+      setDriveLinks(initialLinks);
+    } catch (error) {
+      console.error(error);
+      const message = error?.response?.data?.message || "Failed to load documents";
+      toast.error(message);
+    } finally {
+      setLoading(false);
     }
-
-    loadData();
   }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   function handleChange(docType, value) {
     setDriveLinks(prev => ({ ...prev, [docType]: value }));
   }
 
   async function handleSubmit(docType) {
-    const link = driveLinks[docType];
+    if (savingDocType) return;
+
+    const link = (driveLinks[docType] || "").trim();
     if (!link) {
       toast.error("Please enter a Google Drive link before submitting.");
       return;
     }
 
     try {
-      await axios.post(
-        `http://localhost:5000/api/teacher/document/${docType}`,
-        { driveLink: link },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
+      setSavingDocType(docType);
+      await submitTeacherDocument(docType, link);
       toast.success("Document submitted!");
-
-      // Refresh status immediately
-      const res = await axios.get("http://localhost:5000/api/teacher/documents", {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setExistingDocs(res.data);
-
+      await loadData();
     } catch (err) {
       const message = err.response?.data?.message || "Failed to submit document";
       toast.error(message);
+    } finally {
+      setSavingDocType(null);
+    }
+  }
+
+  async function handleDelete(doc) {
+    if (!doc) return;
+    if (deletingDocId) return;
+
+    const confirmed = window.confirm("Delete this document submission? This action cannot be undone.");
+    if (!confirmed) return;
+
+    try {
+      setDeletingDocId(doc.id);
+      await deleteTeacherDocument(doc.id);
+      toast.success("Document deleted");
+      await loadData();
+    } catch (error) {
+      console.error(error);
+      const message = error?.response?.data?.message || "Failed to delete document";
+      toast.error(message);
+    } finally {
+      setDeletingDocId(null);
     }
   }
 
   function getStatus(docType) {
     const match = existingDocs.find(d => d.docType === docType);
-    return match ? match.status : "not submitted";
+    return match ? (match.status || null) : null;
   }
 
   function getFeedback(docType) {
@@ -93,47 +119,72 @@ export default function Documents() {
 
       <div className="documents-form">
 
-        {activeTypes.map(dt => {
-          const status = getStatus(dt.docType);
-          const feedback = getFeedback(dt.docType);
-          const disabled = !dt.allowUpload;
-
-          return (
-            <div key={dt.id || dt.docType} className={`doc-section ${disabled ? "doc-section--disabled" : ""}`}>
-              <label>
-                {dt.label}
-                {disabled && <span className="doc-badge">Uploads disabled</span>}
-              </label>
-
-              <input
-                type="text"
-                placeholder="https://drive.google.com/..."
-                value={driveLinks[dt.docType] || ""}
-                onChange={(e) => handleChange(dt.docType, e.target.value)}
-                disabled={disabled}
-              />
-
-              <p className={`doc-status ${status}`}>
-                Status: {status.toUpperCase()}
-              </p>
-
-              {feedback && (
-                <p className="feedback">Admin Feedback: {feedback}</p>
-              )}
-
-              <button
-                className="submit-btn"
-                onClick={() => handleSubmit(dt.docType)}
-                disabled={disabled}
-              >
-                {existingDocs.find(d => d.docType === dt.docType) ? "Update Link" : "Submit"}
-              </button>
-            </div>
-          );
-        })}
-
-        {activeTypes.length === 0 && (
+        {loading ? (
+          <p className="loading-text">Loading document requirements…</p>
+        ) : activeTypes.length === 0 ? (
           <p className="empty-state">No active document requirements at the moment.</p>
+        ) : (
+          activeTypes.map(dt => {
+            const status = getStatus(dt.docType);
+            const feedback = getFeedback(dt.docType);
+            const disabled = !dt.allowUpload;
+            const currentDoc = existingDocs.find(d => d.docType === dt.docType);
+            const normalizedStatus = status ? status.toLowerCase().replace(/\s+/g, "-") : "not-submitted";
+            const hasSubmission = Boolean(currentDoc);
+            const canEdit = !hasSubmission || normalizedStatus === "rejected";
+            const canDelete = normalizedStatus === "rejected" && hasSubmission;
+            const inputDisabled = disabled || (hasSubmission && !canEdit);
+            const isSaving = savingDocType === dt.docType;
+            const isDeleting = deletingDocId === currentDoc?.id;
+
+            return (
+              <div
+                key={dt.id || dt.docType}
+                className={`doc-section ${disabled ? "doc-section--disabled" : ""}`}
+              >
+                <label>
+                  {dt.label}
+                  {disabled && <span className="doc-badge">Uploads disabled</span>}
+                </label>
+
+                <input
+                  type="text"
+                  placeholder="https://drive.google.com/..."
+                  value={driveLinks[dt.docType] || ""}
+                  onChange={(e) => handleChange(dt.docType, e.target.value)}
+                  disabled={inputDisabled}
+                />
+
+                <p className={`doc-status ${normalizedStatus}`}>
+                  Status: {(status || "NOT SUBMITTED").toUpperCase()}
+                </p>
+
+                {feedback && (
+                  <p className="feedback">Admin Feedback: {feedback}</p>
+                )}
+
+                <div className="doc-actions">
+                  <button
+                    className="submit-btn"
+                    onClick={() => handleSubmit(dt.docType)}
+                    disabled={inputDisabled || isSaving}
+                    title={canEdit ? "Submit or update document" : "Only rejected documents can be edited"}
+                  >
+                    {isSaving ? "Saving..." : hasSubmission ? "Save Changes" : "Submit"}
+                  </button>
+                  {canDelete && (
+                    <button
+                      className="delete-btn"
+                      onClick={() => handleDelete(currentDoc)}
+                      disabled={isDeleting}
+                    >
+                      {isDeleting ? "Deleting..." : "Delete"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })
         )}
 
       </div>

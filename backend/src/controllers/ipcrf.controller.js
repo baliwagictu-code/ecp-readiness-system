@@ -1,4 +1,5 @@
 const db = require("../db");
+const documentActionLogService = require("../services/documentactionlogs.service");
 
 function normalizeRating(value) {
   const numeric = Number(value);
@@ -15,6 +16,23 @@ function resolveTeacherId(req, fallbackId) {
   }
 
   return fallbackId;
+}
+
+async function logIPCRFAction({ teacherId, actor, action, details }) {
+  if (!actor?.id || !teacherId) return;
+
+  try {
+    await documentActionLogService.createLog({
+      teacherId,
+      actorId: actor.id,
+      actorRole: actor.role,
+      section: "ipcrf",
+      action,
+      details
+    });
+  } catch (err) {
+    console.error("IPCRF log error:", err);
+  }
 }
 
 exports.uploadIPCRF = async (req, res) => {
@@ -84,8 +102,16 @@ exports.uploadIPCRF = async (req, res) => {
 
     const values = [teacherIdValue, year, normalizedRating, notes || null, filePath, status, null];
     const result = await db.query(query, values);
+    const record = result.rows[0];
 
-    res.status(201).json({ message: "IPCRF uploaded", record: result.rows[0] });
+    await logIPCRFAction({
+      teacherId: record.teacher_id,
+      actor: req.user,
+      action: "submitted",
+      details: `Uploaded IPCRF for SY ${record.year}`
+    });
+
+    res.status(201).json({ message: "IPCRF uploaded", record });
 
   } catch (err) {
     console.error("Upload IPCRF Error:", err);
@@ -140,7 +166,7 @@ exports.getAllIPCRFRecords = async (req, res) => {
 
 exports.approveIPCRF = async (req, res) => {
   try {
-    if (req.user?.role !== "admin") {
+    if (!["admin", "assessor"].includes(req.user?.role)) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -159,7 +185,16 @@ exports.approveIPCRF = async (req, res) => {
     if (!result.rows.length)
       return res.status(404).json({ message: "Not found" });
 
-    res.json({ message: "IPCRF approved", record: result.rows[0] });
+    const record = result.rows[0];
+
+    await logIPCRFAction({
+      teacherId: record.teacher_id,
+      actor: req.user,
+      action: "approved",
+      details: `Approved IPCRF for SY ${record.year}`
+    });
+
+    res.json({ message: "IPCRF approved", record });
 
   } catch (err) {
     console.error("Approve IPCRF Error:", err);
@@ -169,7 +204,7 @@ exports.approveIPCRF = async (req, res) => {
 
 exports.rejectIPCRF = async (req, res) => {
   try {
-    if (req.user?.role !== "admin") {
+    if (!["admin", "assessor"].includes(req.user?.role)) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -192,7 +227,16 @@ exports.rejectIPCRF = async (req, res) => {
     if (!result.rows.length)
       return res.status(404).json({ message: "Not found" });
 
-    res.json({ message: "IPCRF rejected", record: result.rows[0] });
+    const record = result.rows[0];
+
+    await logIPCRFAction({
+      teacherId: record.teacher_id,
+      actor: req.user,
+      action: "rejected",
+      details: admin_notes ? `Rejected IPCRF for SY ${record.year}. Notes: ${admin_notes}` : `Rejected IPCRF for SY ${record.year}`
+    });
+
+    res.json({ message: "IPCRF rejected", record });
 
   } catch (err) {
     console.error("Reject IPCRF Error:", err);
@@ -266,9 +310,65 @@ exports.resubmitIPCRF = async (req, res) => {
       [normalizedRating, notes || null, trimmedLink, id]
     );
 
-    res.json({ message: "IPCRF resubmitted", record: result.rows[0] });
+    const updatedRecord = result.rows[0];
+
+    await logIPCRFAction({
+      teacherId: updatedRecord.teacher_id,
+      actor: req.user,
+      action: "resubmitted",
+      details: `Resubmitted IPCRF for SY ${updatedRecord.year}`
+    });
+
+    res.json({ message: "IPCRF resubmitted", record: updatedRecord });
   } catch (err) {
     console.error("Resubmit IPCRF Error:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.deleteIPCRF = async (req, res) => {
+  try {
+    if (req.user?.role !== "teacher") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const { id } = req.params;
+
+    const result = await db.query(
+      `
+        SELECT id, teacher_id, status, year
+        FROM ipcrf
+        WHERE id = $1;
+      `,
+      [id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ message: "Record not found." });
+    }
+
+    const record = result.rows[0];
+
+    if (String(record.teacher_id) !== String(req.user.id)) {
+      return res.status(403).json({ message: "Not allowed to delete this record." });
+    }
+
+    if (record.status !== "rejected") {
+      return res.status(409).json({ message: "Only rejected IPCRF records can be deleted." });
+    }
+
+    await db.query("DELETE FROM ipcrf WHERE id = $1", [id]);
+
+    await logIPCRFAction({
+      teacherId: record.teacher_id,
+      actor: req.user,
+      action: "deleted",
+      details: `Deleted rejected IPCRF for SY ${record.year}`
+    });
+
+    res.json({ message: "IPCRF deleted" });
+  } catch (err) {
+    console.error("Delete IPCRF Error:", err);
     res.status(500).json({ message: "Server error" });
   }
 };

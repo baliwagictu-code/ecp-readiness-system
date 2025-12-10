@@ -26,6 +26,8 @@ export const createPerformanceRecord = (teacherId, payload) =>
 export const resubmitPerformanceRecord = (recordId, teacherId, payload) =>
   api.put(`/${recordId}/resubmit`, payload, { params: { teacher_id: teacherId } });
 
+export const deletePerformanceRecord = (recordId) => api.delete(`/${recordId}`);
+
 export const approvePerformanceRecord = (id) => api.put(`/${id}/approve`);
 export const rejectPerformanceRecord = (id, payload) => api.put(`/${id}/reject`, payload);
 

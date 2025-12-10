@@ -31,6 +31,7 @@ export const EXPERIENCE_TYPES = [
 export const listMyExperience = () => api.get("/teacher/experience");
 export const createExperience = (payload) => api.post("/teacher/experience", payload);
 export const updateExperience = (id, payload) => api.put(`/teacher/experience/${id}`, payload);
+export const deleteExperience = (id) => api.delete(`/teacher/experience/${id}`);
 
 export const adminListExperience = () => api.get("/admin/experience");
 export const adminReviewExperience = (id, payload) => api.put(`/admin/experience/${id}/review`, payload);

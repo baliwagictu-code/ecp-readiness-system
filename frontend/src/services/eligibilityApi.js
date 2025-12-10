@@ -26,6 +26,7 @@ export const ELIGIBILITY_TYPES = [
 export const listMyEligibility = () => api.get("/teacher/eligibility");
 export const createEligibility = (payload) => api.post("/teacher/eligibility", payload);
 export const updateEligibility = (id, payload) => api.put(`/teacher/eligibility/${id}`, payload);
+export const deleteEligibility = (id) => api.delete(`/teacher/eligibility/${id}`);
 
 export const adminListEligibility = () => api.get("/admin/eligibility");
 export const adminReviewEligibility = (id, payload) => api.put(`/admin/eligibility/${id}/review`, payload);

@@ -6,7 +6,8 @@ import {
   EXPERIENCE_TYPES,
   listMyExperience,
   createExperience,
-  updateExperience
+  updateExperience,
+  deleteExperience
 } from "../../services/experienceApi";
 
 const INITIAL_FORM = {
@@ -56,11 +57,12 @@ function formatDate(value) {
 }
 
 export default function Experience() {
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [form, setForm] = useState({ ...INITIAL_FORM });
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
     refreshRecords();
@@ -221,10 +223,33 @@ export default function Experience() {
     [form.startDate, form.endDate, form.isCurrent]
   );
 
-  const hasPendingEdits = useMemo(
-    () => records.some((record) => ["Pending", "Returned"].includes(record.status)),
+  const hasRejectedRecords = useMemo(
+    () => records.some((record) => (record.status || "").toLowerCase() === "rejected"),
     [records]
   );
+
+  async function handleDelete(record) {
+    if (deletingId) return;
+    const confirmDelete = window.confirm("Delete this experience record? This action cannot be undone.");
+    if (!confirmDelete) return;
+
+    setDeletingId(record.id);
+
+    try {
+      await deleteExperience(record.id);
+      if (editingId === record.id) {
+        resetForm();
+      }
+      toast.success("Experience record deleted");
+      await refreshRecords();
+    } catch (error) {
+      console.error(error);
+      const message = error.response?.data?.message || "Failed to delete experience record";
+      toast.error(message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <div className="experience-page">
@@ -356,11 +381,10 @@ export default function Experience() {
       <section className="experience-records">
         <header className="section-header">
           <h2>Submitted Experience Records</h2>
-          {hasPendingEdits && (
-            <span className="hint-text">
-              Records marked Pending or Returned remain editable until approved.
-            </span>
-          )}
+          <span className="hint-text">
+            Only records marked Rejected can be edited or deleted.
+            {hasRejectedRecords ? " Select a rejected entry to make changes." : " Await the review decision before updating."}
+          </span>
         </header>
 
         {loading ? (
@@ -383,7 +407,6 @@ export default function Experience() {
               </thead>
               <tbody>
                 {records.map((record) => {
-                  const isEditable = ["Pending", "Returned", "Rejected"].includes(record.status);
                   const durationLabel = record.isCurrent
                     ? `${formatDate(record.startDate)} - Present`
                     : `${formatDate(record.startDate)} - ${formatDate(record.endDate)}`;
@@ -391,6 +414,10 @@ export default function Experience() {
                     ? record.yearsOfExperience.toFixed(2)
                     : "--";
                   const statusLabel = record.status || "Pending";
+                  const normalizedStatus = statusLabel.toLowerCase();
+                  const isRejected = normalizedStatus === "rejected";
+                  const canEdit = isRejected;
+                  const canDelete = isRejected;
 
                   return (
                     <tr key={record.id}>
@@ -413,16 +440,26 @@ export default function Experience() {
                         </a>
                       </td>
                       <td>
-                        <span className={`status-badge small ${statusLabel.toLowerCase()}`}>{statusLabel}</span>
+                        <span className={`status-badge small ${normalizedStatus}`}>{statusLabel}</span>
                       </td>
                       <td>
                         <button
                           type="button"
                           className="table-btn"
                           onClick={() => handleEdit(record)}
-                          disabled={!isEditable}
+                          disabled={!canEdit}
+                          title={canEdit ? "Edit rejected record" : "Only rejected records can be edited"}
                         >
                           Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="table-btn danger"
+                          onClick={() => handleDelete(record)}
+                          disabled={!canDelete || deletingId === record.id}
+                          title={canDelete ? "Delete rejected record" : "Only rejected records can be deleted"}
+                        >
+                          {deletingId === record.id ? "Deleting..." : "Delete"}
                         </button>
                       </td>
                     </tr>

@@ -29,7 +29,7 @@ router.put("/:id", auth, role("teacher"), validate(updateAchievementSchema), upd
 router.delete("/:id", auth, role("teacher"), deleteAchievement);
 
 // Admin endpoints
-router.get("/admin/pending", auth, role("admin"), listPendingAchievements);
-router.put("/admin/:id/review", auth, role("admin"), validate(reviewSchema), reviewAchievement);
+router.get("/admin/pending", auth, role("admin", "assessor"), listPendingAchievements);
+router.put("/admin/:id/review", auth, role("admin", "assessor"), validate(reviewSchema), reviewAchievement);
 
 module.exports = router;

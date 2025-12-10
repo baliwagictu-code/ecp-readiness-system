@@ -16,6 +16,7 @@ import AssessorLayout from "./views/layouts/AssessorLayout";
 // TEACHER PAGES
 import Dashboard from "./views/teacher/Dashboard";
 import Achievements from "./views/teacher/Achievements";
+import AchievementDetails from "./views/teacher/AchievementDetails";
 import ReadinessChecker from "./views/teacher/ReadinessChecker";
 import Profile from "./views/teacher/Profile";
 import Documents from "./views/teacher/Documents";
@@ -33,14 +34,9 @@ import TeacherDetails from "./views/admin/TeacherDetails";
 import Approvals from "./views/admin/Approvals";
 import AdminDocuments from "./views/admin/AdminDocuments";
 import AdminIER from "./views/admin/AdminIER";
-import AssignTeachers from "./views/admin/AssignTeachers";
-import AdminAssessments from "./views/admin/AdminAssessments";
-import DocumentSettings from "./views/admin/DocumentSettings";
 
 // ASSESSOR PAGES
 import AssessorDashboard from "./views/assessor/AssessorDashboard";
-import AssessTeacher from "./views/assessor/AssessTeacher";
-import ScoreCOI from "./views/assessor/ScoreCOI";
 import AssessorReports from "./views/assessor/AssessorReports"; // NEW
 import AssignedTeachers from "./views/assessor/AssignedTeachers";
 function App() {
@@ -60,6 +56,7 @@ function App() {
             <Route element={<MainLayout />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/achievements" element={<Achievements />} />
+              <Route path="/achievements/:id" element={<AchievementDetails />} />
               <Route path="/performance" element={<Performance />} />
               <Route path="/ipcrf" element={<Performance />} />
               <Route path="/readiness" element={<ReadinessChecker />} />
@@ -81,10 +78,7 @@ function App() {
               <Route path="teacher/:id" element={<TeacherDetails />} />
               <Route path="approvals" element={<Approvals />} />
               <Route path="documents" element={<AdminDocuments />} />
-              <Route path="document-settings" element={<DocumentSettings />} />
               <Route path="ier" element={<AdminIER />} />
-              <Route path="assign-teachers" element={<AssignTeachers />} />
-              <Route path="assessments" element={<AdminAssessments />} />
             </Route>
           </Route>
 
@@ -92,8 +86,6 @@ function App() {
           <Route element={<ProtectedRoute allowedRoles={["assessor"]} />}>
             <Route path="/assessor" element={<AssessorLayout />}>
               <Route path="dashboard" element={<AssessorDashboard />} />
-              <Route path="score" element={<ScoreCOI />} />
-              <Route path="assess/:id" element={<AssessTeacher />} />
               <Route path="reports" element={<AssessorReports />} />
               <Route path="teachers" element={<AssignedTeachers />} />
             </Route>

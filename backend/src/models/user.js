@@ -28,6 +28,26 @@ module.exports = (sequelize, DataTypes) => {
         foreignKey: "teacherId",
         as: "experiences"
       });
+
+      User.hasOne(models.DocumentAssignment, {
+        foreignKey: "teacherId",
+        as: "documentAssignment"
+      });
+
+      User.hasMany(models.DocumentAssignment, {
+        foreignKey: "assessorId",
+        as: "assignedTeachers"
+      });
+
+      User.hasMany(models.DocumentActionLog, {
+        foreignKey: "teacherId",
+        as: "documentActionLogs"
+      });
+
+      User.hasMany(models.DocumentActionLog, {
+        foreignKey: "actorId",
+        as: "documentActions"
+      });
     }
   }
 

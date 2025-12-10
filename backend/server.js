@@ -19,13 +19,18 @@ app.use("/api", require("./src/routes/education.routes"));
 app.use("/api", require("./src/routes/eligibility.routes"));
 app.use("/api", require("./src/routes/training.routes"));
 app.use("/api", require("./src/routes/experience.routes"));
+app.use(
+  "/api/document-assignments",
+  require("./src/routes/documentassignments.routes")
+);
+app.use(
+  "/api/document-action-logs",
+  require("./src/routes/documentactionlogs.routes")
+);
 app.use("/api/achievements", require("./src/routes/achievement.routes"));
 
 // New IPCRF route
 app.use("/api/ipcrf", require("./src/routes/ipcrf.routes"));
-
-const assessmentsRoutes = require("./src/routes/assessments.routes");
-app.use("/api/assessments", assessmentsRoutes);
 
 const adminRoutes = require("./src/routes/admin.routes");
 app.use("/api/admin", adminRoutes);

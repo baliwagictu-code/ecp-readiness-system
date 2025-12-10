@@ -8,7 +8,8 @@ import {
   API_ROOT,
   getAchievement,
   updateAchievement,
-  uploadAchievementFiles
+  uploadAchievementFiles,
+  deleteAchievement
 } from "../../services/achievementsApi";
 
 function formatDate(value) {
@@ -24,6 +25,7 @@ export default function AchievementDetails() {
   const [achievement, setAchievement] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const loadAchievement = useCallback(async () => {
     setLoading(true);
@@ -83,6 +85,24 @@ export default function AchievementDetails() {
     );
   }
 
+  const handleDelete = async () => {
+    if (!isEditable || deleting) return;
+    const confirmed = window.confirm("Delete this achievement? This action cannot be undone.");
+    if (!confirmed) return;
+
+    setDeleting(true);
+    try {
+      await deleteAchievement(id);
+      toast.success("Achievement deleted");
+      navigate("/achievements", { replace: true });
+    } catch (error) {
+      const message = error?.response?.data?.message || "Failed to delete achievement";
+      toast.error(message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const achievementDate = formatDate(achievement.dateOfAchievement);
   const evidence = Array.isArray(achievement.files) ? achievement.files : [];
   const verifiedDate = achievement.dateVerified
@@ -107,6 +127,19 @@ export default function AchievementDetails() {
         </div>
         <AchievementStatusBadge status={achievement.status} />
       </div>
+
+      {isEditable && (
+        <div className="details-actions">
+          <button
+            type="button"
+            className="delete-btn"
+            onClick={handleDelete}
+            disabled={saving || deleting}
+          >
+            {deleting ? "Deleting..." : "Delete Achievement"}
+          </button>
+        </div>
+      )}
 
       {achievement.reviewerComments && (
         <div className="review-banner">

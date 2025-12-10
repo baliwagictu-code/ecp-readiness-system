@@ -1,11 +1,13 @@
 import "./Achievements.css";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
   ACHIEVEMENT_CATEGORIES,
   ACHIEVEMENT_LEVELS,
   createAchievement,
-  listMyAchievements
+  listMyAchievements,
+  deleteAchievement
 } from "../../services/achievementsApi";
 
 const INITIAL_FORM = {
@@ -21,10 +23,11 @@ const INITIAL_FORM = {
 const OTHER_CATEGORY = "Others (Specify)";
 
 export default function Achievements() {
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [form, setForm] = useState({ ...INITIAL_FORM });
   const [achievements, setAchievements] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
     loadAchievements();
@@ -101,7 +104,7 @@ export default function Achievements() {
       await createAchievement(payload);
       toast.success("Achievement saved");
       resetForm();
-      loadAchievements();
+      await loadAchievements();
     } catch (error) {
       const message = error?.response?.data?.message || "Failed to save achievement";
       toast.error(message);
@@ -119,6 +122,29 @@ export default function Achievements() {
           : item.category
     }));
   }, [achievements]);
+
+  const hasRejectedRecords = useMemo(
+    () => resolvedAchievements.some((item) => item.status === "Rejected"),
+    [resolvedAchievements]
+  );
+
+  async function handleDelete(id) {
+    if (!id || deletingId) return;
+    const confirmed = window.confirm("Delete this achievement? This action cannot be undone.");
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(id);
+      await deleteAchievement(id);
+      toast.success("Achievement deleted");
+      await loadAchievements();
+    } catch (error) {
+      const message = error?.response?.data?.message || "Failed to delete achievement";
+      toast.error(message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <div className="achievement-page">
@@ -237,6 +263,10 @@ export default function Achievements() {
 
       <div className="achievement-card">
         <h2 className="achievement-title">Submitted Achievements</h2>
+        <p className="achievement-hint subtle">
+          Only records marked Rejected can be edited or deleted.
+          {hasRejectedRecords ? " Select a rejected entry to make changes." : " Await the review decision before updating."}
+        </p>
         {loading ? (
           <p>Loading submissions…</p>
         ) : resolvedAchievements.length === 0 ? (
@@ -252,34 +282,57 @@ export default function Achievements() {
                   <th>Level</th>
                   <th>Status</th>
                   <th>Evidence</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {resolvedAchievements.map((achievement) => (
-                  <tr key={achievement.id}>
-                    <td>{achievement.categoryLabel}</td>
-                    <td>{achievement.title}</td>
-                    <td>{achievement.year}</td>
-                    <td>{achievement.level || "--"}</td>
-                    <td>
-                      <span className={`status-pill status-${(achievement.status || "pending").toLowerCase()}`}>
-                        {(achievement.status || "Pending").toUpperCase()}
-                      </span>
-                      {achievement.reviewerComments && (
-                        <div className="review-note">Notes: {achievement.reviewerComments}</div>
-                      )}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="link-btn"
-                        onClick={() => window.open(achievement.evidenceLink, "_blank", "noopener")}
-                      >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {resolvedAchievements.map((achievement) => {
+                  const statusLabel = achievement.status || "Pending";
+                  const isRejected = statusLabel === "Rejected";
+
+                  return (
+                    <tr key={achievement.id}>
+                      <td>{achievement.categoryLabel}</td>
+                      <td>{achievement.title}</td>
+                      <td>{achievement.year}</td>
+                      <td>{achievement.level || "--"}</td>
+                      <td>
+                        <span className={`status-pill status-${statusLabel.toLowerCase()}`}>
+                          {statusLabel.toUpperCase()}
+                        </span>
+                        {achievement.reviewerComments && (
+                          <div className="review-note">Notes: {achievement.reviewerComments}</div>
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={() => window.open(achievement.evidenceLink, "_blank", "noopener")}
+                        >
+                          View
+                        </button>
+                      </td>
+                      <td>
+                        <div className="achievement-actions">
+                          <Link className="table-btn" to={`/achievements/${achievement.id}`}>
+                            View Details
+                          </Link>
+                          {isRejected && (
+                            <button
+                              type="button"
+                              className="table-btn danger"
+                              onClick={() => handleDelete(achievement.id)}
+                              disabled={deletingId === achievement.id}
+                            >
+                              {deletingId === achievement.id ? "Deleting..." : "Delete"}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

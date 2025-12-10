@@ -15,7 +15,8 @@ const {
   getAllIPCRFRecords,
   approveIPCRF,
   rejectIPCRF,
-  resubmitIPCRF
+  resubmitIPCRF,
+  deleteIPCRF
 } = require("../controllers/ipcrf.controller");
 
 // Teacher uploads
@@ -23,6 +24,7 @@ router.post("/upload", auth, validate(createIPCRFSchema), uploadIPCRF);
 
 // Teacher resubmit rejected record
 router.put("/:id/resubmit", auth, validate(updateIPCRFSchema), resubmitIPCRF);
+router.delete("/:id", auth, deleteIPCRF);
 
 // Teacher personal records
 router.get("/teacher/:teacherId", auth, getTeacherIPCRF);

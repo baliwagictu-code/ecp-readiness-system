@@ -1,52 +1,127 @@
 // src/views/assessor/AssessorDashboard.jsx
 import "./AssessorDashboard.css";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { listAssignmentsForAssessor } from "../../services/documentAssignmentsApi";
 
-// mock assigned teachers summary
-const assignedMock = [
-  { id: 1, name: "Juan Dela Cruz", position: "Teacher II", status: "Pending", readiness: 62 },
-  { id: 2, name: "Maria Santos", position: "Teacher I", status: "Completed", readiness: 76 },
-  { id: 3, name: "Ana Reyes", position: "Master Teacher I", status: "Pending", readiness: 91 },
-];
+function formatDateTime(value) {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "--";
+  return parsed.toLocaleString();
+}
 
 export default function AssessorDashboard() {
+  const [assignments, setAssignments] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    async function loadAssignments() {
+      try {
+        setLoading(true);
+        setError(null);
+        const response = await listAssignmentsForAssessor();
+        if (!active) return;
+        const records = Array.isArray(response.data) ? response.data : [];
+        setAssignments(records);
+      } catch (err) {
+        console.error("assessor dashboard load", err);
+        if (active) {
+          setError("Unable to load assignments right now.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadAssignments();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const stats = useMemo(() => {
+    const total = assignments.length;
+    const recentCutoff = new Date();
+    recentCutoff.setDate(recentCutoff.getDate() - 14);
+    const recent = assignments.filter((item) => {
+      const assignedAt = new Date(item.createdAt);
+      return !Number.isNaN(assignedAt.getTime()) && assignedAt >= recentCutoff;
+    }).length;
+    const reassigned = assignments.filter((item) => {
+      const createdAt = new Date(item.createdAt);
+      const updatedAt = new Date(item.updatedAt);
+      if (Number.isNaN(createdAt.getTime()) || Number.isNaN(updatedAt.getTime())) return false;
+      return updatedAt.getTime() - createdAt.getTime() > 60 * 60 * 1000; // changed after creation
+    }).length;
+    return {
+      total,
+      recent,
+      reassigned
+    };
+  }, [assignments]);
+
+  const summaryRows = assignments.slice(0, 5);
+
   return (
     <div className="assessor-dashboard">
       <h1>Assessor Dashboard</h1>
-      <p className="subtitle">Assigned teachers & quick access for scoring COI / NCOI</p>
+      <p className="subtitle">Monitor your assigned teachers and quick links to review their submissions.</p>
 
       <div className="cards-grid">
         <div className="card">
-          <h3>Assigned Teachers</h3>
-          <p className="big">{assignedMock.length}</p>
+          <h3>Total Assignments</h3>
+          <p className="big">{loading ? "--" : stats.total}</p>
         </div>
 
         <div className="card">
-          <h3>Pending Assessments</h3>
-          <p className="big">{assignedMock.filter(t => t.status === "Pending").length}</p>
+          <h3>Assigned (14 days)</h3>
+          <p className="big">{loading ? "--" : stats.recent}</p>
         </div>
 
         <div className="card">
-          <h3>Average Readiness</h3>
-          <p className="big">{Math.round(assignedMock.reduce((s,t)=>s+t.readiness,0)/assignedMock.length)}%</p>
+          <h3>Reassignments</h3>
+          <p className="big">{loading ? "--" : stats.reassigned}</p>
         </div>
       </div>
 
-      <h2 className="section-title">Assigned Teachers</h2>
-      <div className="assigned-list">
-        {assignedMock.map(t => (
-          <div className="teacher-row" key={t.id}>
-            <div>
-              <strong>{t.name}</strong>
-              <div className="small">{t.position}</div>
-            </div>
+      <div className="dashboard-section">
+        <div className="section-header">
+          <h2>Recent Assignments</h2>
+          <Link to="/assessor/teachers" className="btn-link">View all</Link>
+        </div>
 
-            <div className="right">
-              <div className={`status ${t.status.toLowerCase()}`}>{t.status}</div>
-              <Link to={`/assessor/assess/${t.id}`} className="btn">Assess</Link>
-            </div>
+        {error && <p className="error-text">{error}</p>}
+
+        {!error && !loading && summaryRows.length === 0 && (
+          <p className="empty-message">No teachers assigned yet.</p>
+        )}
+
+        {!error && loading && <p className="empty-message">Loading assignments…</p>}
+
+        {!error && !loading && summaryRows.length > 0 && (
+          <div className="assigned-list">
+            {summaryRows.map((record) => {
+              const teacherEmail = record.teacher?.email || `Teacher #${record.teacherId}`;
+              const assignedBy = record.assignedByUser?.email || "Admin";
+              return (
+                <div className="teacher-row" key={record.id}>
+                  <div>
+                    <strong>{teacherEmail}</strong>
+                    <div className="small">Assigned by {assignedBy}</div>
+                  </div>
+                  <div className="right">
+                    <div className="meta">Assigned: {formatDateTime(record.createdAt)}</div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        ))}
+        )}
       </div>
     </div>
   );

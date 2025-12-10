@@ -5,7 +5,8 @@ import {
   ELIGIBILITY_TYPES,
   listMyEligibility,
   createEligibility,
-  updateEligibility
+  updateEligibility,
+  deleteEligibility
 } from "../../services/eligibilityApi";
 
 const INITIAL_FORM = {
@@ -21,11 +22,12 @@ function requiresLicense(type) {
 }
 
 export default function Eligibility() {
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [form, setForm] = useState({ ...INITIAL_FORM });
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
     refreshRecords();
@@ -47,7 +49,7 @@ export default function Eligibility() {
   }
 
   function resetForm() {
-    setForm(INITIAL_FORM);
+    setForm({ ...INITIAL_FORM });
     setEditingId(null);
   }
 
@@ -132,10 +134,33 @@ export default function Eligibility() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const hasEditableRecords = useMemo(
-    () => records.some((record) => ["Pending", "Returned"].includes(record.status)),
+  const hasRejectedRecords = useMemo(
+    () => records.some((record) => (record.status || "").toLowerCase() === "rejected"),
     [records]
   );
+
+  async function handleDelete(record) {
+    if (deletingId) return;
+    const confirmDelete = window.confirm("Delete this eligibility record? This action cannot be undone.");
+    if (!confirmDelete) return;
+
+    setDeletingId(record.id);
+
+    try {
+      await deleteEligibility(record.id);
+      if (editingId === record.id) {
+        resetForm();
+      }
+      toast.success("Eligibility record deleted.");
+      await refreshRecords();
+    } catch (error) {
+      console.error(error);
+      const message = error.response?.data?.message || "Failed to delete eligibility record";
+      toast.error(message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <div className="eligibility-page">
@@ -224,11 +249,10 @@ export default function Eligibility() {
       <section className="eligibility-records">
         <header className="section-header">
           <h2>Submitted Eligibility Records</h2>
-          {hasEditableRecords && (
-            <span className="hint-text">
-              Records marked as Pending or Returned can still be updated until approved by the admin.
-            </span>
-          )}
+          <span className="hint-text">
+            Only records marked Rejected can be edited or deleted.
+            {hasRejectedRecords ? " Select a rejected entry to make changes." : " Await the review decision before updating."}
+          </span>
         </header>
 
         {loading ? (
@@ -249,8 +273,11 @@ export default function Eligibility() {
               </thead>
               <tbody>
                 {records.map((record) => {
-                  const statusClass = (record.status || "Pending").toLowerCase();
-                  const isEditable = ["Pending", "Returned", "Rejected"].includes(record.status);
+                  const statusLabel = record.status || "Pending";
+                  const statusClass = statusLabel.toLowerCase();
+                  const isRejected = statusClass === "rejected";
+                  const canEdit = isRejected;
+                  const canDelete = isRejected;
 
                   return (
                     <tr key={record.id}>
@@ -276,17 +303,27 @@ export default function Eligibility() {
                       </td>
                       <td>
                         <span className={`status-badge small ${statusClass}`}>
-                          {(record.status || "Pending").toUpperCase()}
+                          {statusLabel.toUpperCase()}
                         </span>
                       </td>
                       <td>
                         <button
                           type="button"
-                          className="link-button"
+                          className="table-btn"
                           onClick={() => handleEdit(record)}
-                          disabled={!isEditable}
+                          disabled={!canEdit}
+                          title={canEdit ? "Edit rejected record" : "Only rejected records can be edited"}
                         >
                           Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="table-btn danger"
+                          onClick={() => handleDelete(record)}
+                          disabled={!canDelete || deletingId === record.id}
+                          title={canDelete ? "Delete rejected record" : "Only rejected records can be deleted"}
+                        >
+                          {deletingId === record.id ? "Deleting..." : "Delete"}
                         </button>
                       </td>
                     </tr>

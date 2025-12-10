@@ -26,6 +26,12 @@
   font-size: 14px;
 }
 
+.achievement-hint.subtle {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: #64748b;
+}
+
 .achievement-form {
   display: flex;
   flex-direction: column;
@@ -177,6 +183,48 @@ textarea {
 
 .link-btn:hover {
   text-decoration: underline;
+}
+
+.achievement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.table-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 80px;
+  padding: 0.55rem 1rem;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  border: none;
+  background: #f1f5f9;
+  color: #1e293b;
+  text-decoration: none;
+  transition: transform 0.15s ease;
+}
+
+.table-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.table-btn.danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.table-btn.danger:hover:not(:disabled) {
+  color: #7f1d1d;
+}
+
+.table-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .review-note {

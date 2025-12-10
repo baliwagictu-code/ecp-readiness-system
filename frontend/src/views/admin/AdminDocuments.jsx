@@ -23,6 +23,12 @@ import {
   adminListExperience,
   adminReviewExperience
 } from "../../services/experienceApi";
+import {
+  listDocumentAssignments,
+  assignTeacherToAssessor,
+  removeDocumentAssignment,
+  listDocumentActionLogs
+} from "../../services/documentAssignmentsApi";
 
 const SECTION_FILTERS = [
   { key: "education", label: "Education" },
@@ -39,6 +45,12 @@ const DEFAULT_VISIBLE_SECTIONS = SECTION_FILTERS.reduce((acc, section) => {
 }, {});
 
 const STATUS_FILTERS = ["all", "pending", "approved", "rejected", "incomplete"];
+const ASSIGNMENT_FILTERS = ["all", "assigned", "unassigned"];
+const ASSIGNMENT_FILTER_LABELS = {
+  all: "All Assignments",
+  assigned: "Assigned",
+  unassigned: "Unassigned"
+};
 
 function formatDate(value) {
   if (!value) return "Not specified";
@@ -72,6 +84,13 @@ function formatRating(value) {
   return numeric.toFixed(2);
 }
 
+function formatDateTime(value) {
+  if (!value) return "";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return String(value);
+  return parsed.toLocaleString();
+}
+
 function resolveEvidenceLink(path) {
   if (!path) return null;
   if (/^https?:/i.test(path)) {
@@ -88,6 +107,12 @@ export default function AdminDocuments() {
   const [filter, setFilter] = useState("all");
   const [visibleSections, setVisibleSections] = useState(DEFAULT_VISIBLE_SECTIONS);
   const [loading, setLoading] = useState(false);
+  const [assignmentFilter, setAssignmentFilter] = useState("all");
+  const [assessors, setAssessors] = useState([]);
+  const [assignmentLookup, setAssignmentLookup] = useState({});
+  const [assignmentModal, setAssignmentModal] = useState(null);
+  const [assignmentActionLoading, setAssignmentActionLoading] = useState(false);
+  const [logsModal, setLogsModal] = useState(null);
 
   useEffect(() => {
     loadDocuments();
@@ -97,13 +122,24 @@ export default function AdminDocuments() {
     try {
       setLoading(true);
       const headers = { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } };
-      const [educationRes, eligibilityRes, trainingRes, experienceRes, ipRes, achievementRes] = await Promise.all([
+      const [
+        educationRes,
+        eligibilityRes,
+        trainingRes,
+        experienceRes,
+        ipRes,
+        achievementRes,
+        assignmentRes,
+        assessorsRes
+      ] = await Promise.all([
         adminListEducation(),
         adminListEligibility(),
         adminListTraining(),
         adminListExperience(),
         axios.get("/api/ipcrf/admin/all", headers),
-        adminListAchievements({ status: "Pending,Returned,Rejected,Approved" })
+        adminListAchievements({ status: "Pending,Returned,Rejected,Approved" }),
+        listDocumentAssignments(),
+        axios.get("/api/admin/assessors", headers)
       ]);
 
       const educationRecords = Array.isArray(educationRes.data) ? educationRes.data : [];
@@ -112,6 +148,15 @@ export default function AdminDocuments() {
       const experienceRecords = Array.isArray(experienceRes.data) ? experienceRes.data : [];
       const ipcrfRecords = Array.isArray(ipRes.data) ? ipRes.data : [];
       const achievements = Array.isArray(achievementRes.data) ? achievementRes.data : [];
+      const assignments = Array.isArray(assignmentRes.data) ? assignmentRes.data : [];
+      const assessorList = Array.isArray(assessorsRes.data) ? [...assessorsRes.data] : [];
+      assessorList.sort((a, b) => {
+        const emailA = (a.email || "").toLowerCase();
+        const emailB = (b.email || "").toLowerCase();
+        return emailA.localeCompare(emailB);
+      });
+
+      setAssessors(assessorList);
 
       const grouped = {};
 
@@ -132,6 +177,18 @@ export default function AdminDocuments() {
           grouped[teacherId].email = email;
         }
       };
+
+      const assignmentMap = {};
+
+      assignments.forEach((assignment) => {
+        const teacherId = assignment.teacherId || assignment.teacher_id;
+        const email = assignment.teacher?.email;
+        ensureTeacher(teacherId, email);
+        if (!teacherId) return;
+        assignmentMap[teacherId] = assignment;
+      });
+
+      setAssignmentLookup(assignmentMap);
 
       educationRecords.forEach((record) => {
         const teacherId = record.teacherId;
@@ -210,6 +267,8 @@ export default function AdminDocuments() {
           (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
         );
 
+        teacher.assignment = assignmentMap[teacher.teacherId] || null;
+
         return teacher;
       });
 
@@ -266,6 +325,13 @@ export default function AdminDocuments() {
 
     return "incomplete";
   }
+
+  const currentAssignmentModal = assignmentModal
+    ? assignmentLookup[assignmentModal.teacher.teacherId] || assignmentModal.teacher.assignment || null
+    : null;
+
+  const logsModalRecords = logsModal?.records ?? [];
+  const logsModalError = logsModal?.error || null;
 
   async function approvePerformance(id) {
     try {
@@ -405,6 +471,98 @@ export default function AdminDocuments() {
     }
   }
 
+  function openAssignmentModal(teacher) {
+    const current = assignmentLookup[teacher.teacherId] || teacher.assignment || null;
+    setAssignmentModal({
+      teacher,
+      assessorId: current?.assessorId || ""
+    });
+  }
+
+  function closeAssignmentModal() {
+    if (assignmentActionLoading) return;
+    setAssignmentModal(null);
+  }
+
+  function handleAssignmentSelection(event) {
+    const value = event.target.value;
+    const numericValue = Number(value);
+    setAssignmentModal((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        assessorId: value === "" || Number.isNaN(numericValue) ? "" : numericValue
+      };
+    });
+  }
+
+  async function handleSaveAssignment() {
+    if (!assignmentModal) return;
+    if (!assignmentModal.assessorId) {
+      toast.warn("Select an assessor before saving.");
+      return;
+    }
+
+    try {
+      setAssignmentActionLoading(true);
+      const selectedAssessor = assessors.find((item) => item.id === assignmentModal.assessorId);
+      await assignTeacherToAssessor({
+        teacherId: assignmentModal.teacher.teacherId,
+        assessorId: assignmentModal.assessorId
+      });
+      toast.success(
+        selectedAssessor
+          ? `Assigned to ${selectedAssessor.email}`
+          : "Assignment saved"
+      );
+      setAssignmentModal(null);
+      await loadDocuments();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to save assignment");
+    } finally {
+      setAssignmentActionLoading(false);
+    }
+  }
+
+  async function handleRemoveAssignment() {
+    if (!assignmentModal) return;
+    if (!window.confirm("Remove this assessor assignment?")) return;
+
+    try {
+      setAssignmentActionLoading(true);
+      await removeDocumentAssignment(assignmentModal.teacher.teacherId);
+      toast.success("Assignment removed");
+      setAssignmentModal(null);
+      await loadDocuments();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to remove assignment");
+    } finally {
+      setAssignmentActionLoading(false);
+    }
+  }
+
+  async function openLogsModal(teacher) {
+    setLogsModal({ teacher, records: [], loading: true, error: null });
+    try {
+      const response = await listDocumentActionLogs(teacher.teacherId);
+      const records = Array.isArray(response.data) ? response.data : [];
+      setLogsModal({ teacher, records, loading: false, error: null });
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load audit log");
+      const message = error?.response?.status === 403
+        ? "You do not have permission to view this audit log."
+        : "Unable to load audit log.";
+      setLogsModal({ teacher, records: [], loading: false, error: message });
+    }
+  }
+
+  function closeLogsModal() {
+    setLogsModal(null);
+  }
+
   function toggleSectionVisibility(key) {
     setVisibleSections((prev) => ({ ...prev, [key]: !prev[key] }));
   }
@@ -413,7 +571,17 @@ export default function AdminDocuments() {
     const query = search.trim().toLowerCase();
     return teachers.filter((teacher) => {
       const email = (teacher.email || "").toLowerCase();
-      if (query && !email.includes(query)) {
+      const assessorEmail = (teacher.assignment?.assessor?.email || "").toLowerCase();
+      if (query && !email.includes(query) && !assessorEmail.includes(query)) {
+        return false;
+      }
+
+      const assignment = teacher.assignment;
+      if (assignmentFilter === "assigned" && !assignment) {
+        return false;
+      }
+
+      if (assignmentFilter === "unassigned" && assignment) {
         return false;
       }
 
@@ -424,7 +592,7 @@ export default function AdminDocuments() {
 
       return status === filter;
     });
-  }, [teachers, search, filter]);
+  }, [teachers, search, filter, assignmentFilter]);
 
   return (
     <div className="admin-docs-container">
@@ -448,6 +616,19 @@ export default function AdminDocuments() {
               onClick={() => setFilter(statusKey)}
             >
               {statusKey.toUpperCase()}
+            </button>
+          ))}
+        </div>
+
+        <div className="assignment-filters">
+          {ASSIGNMENT_FILTERS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={`filter-btn ${assignmentFilter === option ? "active" : ""}`}
+              onClick={() => setAssignmentFilter(option)}
+            >
+              {ASSIGNMENT_FILTER_LABELS[option]}
             </button>
           ))}
         </div>
@@ -481,15 +662,45 @@ export default function AdminDocuments() {
           const experienceList = teacher.experience || [];
           const ipcrfList = teacher.ipcrf || [];
           const achievementsList = teacher.achievements || [];
+          const assignment = teacher.assignment || null;
+          const assignmentLabel = assignment
+            ? `Assigned to ${assignment.assessor?.email || `Assessor #${assignment.assessorId}`}`
+            : "Not assigned";
+          const assignmentState = assignment ? "assigned" : "unassigned";
 
           return (
             <div key={teacher.teacherId} className="teacher-collapse-card">
               <div className="teacher-header" onClick={() => toggleExpand(teacher.teacherId)}>
-                <div>
+                <div className="teacher-header-info">
                   <h3>{teacherLabel}</h3>
                   <p className="teacher-id">Teacher ID: {teacher.teacherId}</p>
+                  <div className="assignment-chip-row">
+                    <span className={`assignment-tag ${assignmentState}`}>{assignmentLabel}</span>
+                  </div>
                 </div>
-                <span className={`status-badge ${status}`}>{status.toUpperCase()}</span>
+                <div className="teacher-header-meta">
+                  <span className={`status-badge ${status}`}>{status.toUpperCase()}</span>
+                  <button
+                    type="button"
+                    className="assignment-btn"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openAssignmentModal(teacher);
+                    }}
+                  >
+                    {assignment ? "Reassign" : "Assign"}
+                  </button>
+                  <button
+                    type="button"
+                    className="logs-btn"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openLogsModal(teacher);
+                    }}
+                  >
+                    Audit Log
+                  </button>
+                </div>
               </div>
 
               {expanded[teacher.teacherId] && (
@@ -880,6 +1091,142 @@ export default function AdminDocuments() {
           );
         })}
       </div>
+
+      {assignmentModal && (
+        <div className="modal-backdrop" onClick={closeAssignmentModal}>
+          <div
+            className="modal-content"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <h2>Assign Assessor</h2>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={closeAssignmentModal}
+                disabled={assignmentActionLoading}
+              >
+                ×
+              </button>
+            </div>
+            <div className="modal-body">
+              <p className="modal-description">
+                Teacher: <strong>{assignmentModal.teacher.email || `Teacher ${assignmentModal.teacher.teacherId}`}</strong>
+              </p>
+              <label className="modal-label" htmlFor="assessor-select">
+                Assessor
+              </label>
+              <select
+                id="assessor-select"
+                className="modal-select"
+                value={assignmentModal.assessorId === "" ? "" : String(assignmentModal.assessorId)}
+                onChange={handleAssignmentSelection}
+                disabled={assignmentActionLoading}
+              >
+                <option value="">Select an assessor</option>
+                {assessors.map((assessor) => (
+                  <option key={assessor.id} value={assessor.id}>
+                    {assessor.email}
+                  </option>
+                ))}
+              </select>
+              {!assessors.length && (
+                <p className="modal-helper">No assessor accounts found. Please add assessors before assigning.</p>
+              )}
+              {currentAssignmentModal && (
+                <p className="modal-helper">
+                  Currently assigned to {currentAssignmentModal.assessor?.email || `Assessor #${currentAssignmentModal.assessorId}`}
+                </p>
+              )}
+            </div>
+            <div className="modal-footer">
+              {currentAssignmentModal && (
+                <button
+                  type="button"
+                  className="modal-danger-btn"
+                  onClick={handleRemoveAssignment}
+                  disabled={assignmentActionLoading}
+                >
+                  {assignmentActionLoading ? "Removing..." : "Unassign"}
+                </button>
+              )}
+              <div className="modal-footer-spacer" />
+              <button
+                type="button"
+                className="modal-secondary-btn"
+                onClick={closeAssignmentModal}
+                disabled={assignmentActionLoading}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="modal-primary-btn"
+                onClick={handleSaveAssignment}
+                disabled={assignmentActionLoading || !assignmentModal.assessorId}
+              >
+                {assignmentActionLoading ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {logsModal && (
+        <div className="modal-backdrop" onClick={closeLogsModal}>
+          <div
+            className="modal-content modal-logs"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <h2>Audit Log</h2>
+              <button type="button" className="modal-close" onClick={closeLogsModal}>
+                ×
+              </button>
+            </div>
+            <div className="modal-body">
+              <p className="modal-description">
+                Teacher: <strong>{logsModal.teacher.email || `Teacher ${logsModal.teacher.teacherId}`}</strong>
+              </p>
+              {logsModal.loading ? (
+                <p className="modal-empty">Loading...</p>
+              ) : logsModalError ? (
+                <p className="modal-empty">{logsModalError}</p>
+              ) : logsModalRecords.length === 0 ? (
+                <p className="modal-empty">No audit log entries yet.</p>
+              ) : (
+                <ul className="audit-log-list">
+                  {logsModalRecords.map((entry, index) => {
+                    const actorEmail = entry.actor?.email || "Unknown user";
+                    const actorRole = entry.actorRole || entry.actor?.roleId || "unknown";
+                    return (
+                      <li key={entry.id || `${entry.teacherId}-${index}`}
+                        className="audit-log-entry"
+                      >
+                        <div className="audit-log-meta">
+                          <span className="audit-log-action">{entry.action}</span>
+                          <span className="audit-log-section">{entry.section}</span>
+                        </div>
+                        <div className="audit-log-details">
+                          <p>{entry.details || "No additional details"}</p>
+                          <small>
+                            {formatDateTime(entry.createdAt)} • {actorEmail} ({actorRole})
+                          </small>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            <div className="modal-footer modal-footer-single">
+              <button type="button" className="modal-primary-btn" onClick={closeLogsModal}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

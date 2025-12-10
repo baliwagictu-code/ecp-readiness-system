@@ -1,16 +1,12 @@
 import "./AdminSidebar.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { 
-  FiUsers, 
-  FiHome, 
-  FiClipboard, 
-  FiCheckCircle,
+import {
+  FiUsers,
+  FiHome,
   FiChevronLeft,
   FiLogOut,
   FiFolder,
-  FiFileText,
-  FiSettings,
-  FiUserCheck
+  FiFileText
 } from "react-icons/fi";
 import { useState } from "react";
 import ConfirmModal from "./ConfirmModal";
@@ -44,31 +40,10 @@ export default function AdminSidebar({ collapsed, setCollapsed }) {
           </Link>
         </li>
 
-        <li className={location.pathname === "/admin/assign-teachers" ? "active" : ""}>
-          <Link to="/admin/assign-teachers" className="menu-link">
-            <FiUserCheck className="icon" />
-            {!collapsed && <span className="label">Assign Teachers</span>}
-          </Link>
-        </li>
-
-        <li title="Assessments" className={location.pathname === "/admin/assessments" ? "active" : ""}>
-          <Link to="/admin/assessments" className="menu-link">
-            <FiClipboard className="icon" />
-            {!collapsed && <span className="label">Assessments</span>}
-          </Link>
-        </li>
-
         <li className={location.pathname === "/admin/documents" ? "active" : ""}>
           <Link to="/admin/documents" className="menu-link">
             <FiFolder className="icon" />
             {!collapsed && <span className="label">Documents</span>}
-          </Link>
-        </li>
-
-        <li className={location.pathname === "/admin/document-settings" ? "active" : ""}>
-          <Link to="/admin/document-settings" className="menu-link">
-            <FiSettings className="icon" />
-            {!collapsed && <span className="label">Doc Settings</span>}
           </Link>
         </li>
 
