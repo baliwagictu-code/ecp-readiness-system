@@ -28,6 +28,7 @@ app.use(
   require("./src/routes/documentactionlogs.routes")
 );
 app.use("/api/achievements", require("./src/routes/achievement.routes"));
+app.use("/api/ier", require("./src/routes/ier.routes"));
 
 // New IPCRF route
 app.use("/api/ipcrf", require("./src/routes/ipcrf.routes"));

@@ -18,6 +18,10 @@ import {
   listAssignmentsForAssessor,
   getTeacherDocumentBundle
 } from "../../services/documentAssignmentsApi";
+import {
+  listIER,
+  setIERRemark
+} from "../../services/ierApi";
 
 const SECTION_FILTERS = [
   { key: "education", label: "Education" },
@@ -81,6 +85,31 @@ function resolveEvidenceLink(path) {
   }
 
   return `${ACHIEVEMENTS_API_ROOT}/${String(path).replace(/^[\\/]+/, "")}`;
+}
+
+function sumApprovedTrainingHours(records = []) {
+  return records
+    .filter((record) => record.status === "Approved")
+    .reduce((total, record) => total + (Number(record.hours) || 0), 0);
+}
+
+function calculateExperienceYears(record) {
+  if (!record || !record.startDate) return 0;
+  const start = new Date(record.startDate);
+  if (Number.isNaN(start.getTime())) return 0;
+  const rawEnd = record.endDate ? new Date(record.endDate) : null;
+  const endValid = rawEnd && !Number.isNaN(rawEnd.getTime()) ? rawEnd : new Date();
+  const effectiveEnd = record.isCurrent ? new Date() : endValid;
+  if (effectiveEnd < start) return 0;
+  const diff = effectiveEnd.getTime() - start.getTime();
+  const years = diff / (1000 * 60 * 60 * 24 * 365.25);
+  return Number.isFinite(years) ? years : 0;
+}
+
+function sumApprovedExperienceYears(records = []) {
+  return records
+    .filter((record) => record.status === "Approved")
+    .reduce((total, record) => total + calculateExperienceYears(record), 0);
 }
 
 function getStatus(teacher) {
@@ -169,6 +198,7 @@ export default function AssignedTeachers() {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
 
   const loadAssignments = useCallback(async ({ silent = false } = {}) => {
     if (silent) {
@@ -213,6 +243,26 @@ export default function AssignedTeachers() {
         }
         return labelA.localeCompare(labelB);
       });
+
+      if (teacherList.length) {
+        try {
+          const teacherIds = teacherList.map((teacher) => teacher.teacherId).filter(Boolean);
+          if (teacherIds.length) {
+            const ierResponse = await listIER({ teacherIds: teacherIds.join(","), view: "summary" });
+            const ierEntries = Array.isArray(ierResponse.data) ? ierResponse.data : [];
+            const ierLookup = ierEntries.reduce((acc, entry) => {
+              if (!entry || !entry.teacherId) return acc;
+              acc[entry.teacherId] = entry;
+              return acc;
+            }, {});
+            teacherList.forEach((teacher) => {
+              teacher.ier = ierLookup[teacher.teacherId] || null;
+            });
+          }
+        } catch (ierError) {
+          console.error("assessor load IER", ierError);
+        }
+      }
 
       setTeachers(teacherList);
       setExpanded((prev) => {
@@ -272,6 +322,30 @@ export default function AssignedTeachers() {
 
   async function refreshSilently() {
     await loadAssignments({ silent: true });
+  }
+
+  async function handleIERRemark(entry, status) {
+    if (!entry || !status) return;
+    if (remarkUpdatingId) return;
+
+    let note = null;
+    if (status !== "pending") {
+      const input = window.prompt(`Add a note for marking as ${status.toUpperCase()} (optional):`);
+      note = input ? input.trim() : null;
+    }
+
+    setRemarkUpdatingId(entry.id);
+    try {
+      await setIERRemark(entry.id, { status, note });
+      toast.success(`Remark updated to ${status.toUpperCase()}`);
+      await refreshSilently();
+    } catch (error) {
+      console.error("assessor remark", error);
+      const message = error?.response?.data?.message || "Failed to update remark";
+      toast.error(message);
+    } finally {
+      setRemarkUpdatingId(null);
+    }
   }
 
   async function approvePerformance(id) {
@@ -487,6 +561,9 @@ export default function AssignedTeachers() {
           const assignment = teacher.assignment || null;
           const assignedBy = assignment?.assignedByUser?.email || "Admin";
           const assignedOn = assignment?.createdAt ? formatDateTime(assignment.createdAt) : "--";
+          const ierEntry = teacher.ier || null;
+          const trainingHoursTotal = sumApprovedTrainingHours(trainingList);
+          const experienceYearsTotal = sumApprovedExperienceYears(experienceList);
 
           return (
             <div key={teacher.teacherId} className="teacher-collapse-card">
@@ -503,6 +580,81 @@ export default function AssignedTeachers() {
 
               {expanded[teacher.teacherId] && (
                 <div className="teacher-body">
+                  {ierEntry && (
+                    <div className="ier-summary-card">
+                      <div className="ier-summary-header">
+                        <div>
+                          <h4>Initial Evaluation Result</h4>
+                          <p className="ier-summary-subtitle">
+                            Application Code: <strong>{ierEntry.applicationCode}</strong>
+                          </p>
+                        </div>
+                        <div className={`ier-status-badge status-${(ierEntry.remarkStatus || "pending").toLowerCase()}`}>
+                          {ierEntry.remarkStatus.toUpperCase()}
+                        </div>
+                      </div>
+                      <div className="ier-summary-grid">
+                        <div>
+                          <span className="ier-summary-label">Education</span>
+                          <span className="ier-summary-value">{ierEntry.selectedEducation?.level || "--"}</span>
+                        </div>
+                        <div>
+                          <span className="ier-summary-label">Training Hours</span>
+                          <span className="ier-summary-value">{trainingHoursTotal}</span>
+                        </div>
+                        <div>
+                          <span className="ier-summary-label">Experience Years</span>
+                          <span className="ier-summary-value">{experienceYearsTotal.toFixed(2)}</span>
+                        </div>
+                        <div>
+                          <span className="ier-summary-label">Eligibility</span>
+                          <span className="ier-summary-value">{ierEntry.selectedEligibility?.eligibilityType || "--"}</span>
+                        </div>
+                        <div>
+                          <span className="ier-summary-label">Performance</span>
+                          <span className="ier-summary-value">{ierEntry.performanceStatus || "Not evaluated"}</span>
+                        </div>
+                      </div>
+                      <div className="ier-summary-actions">
+                        <div className="ier-remark-actions">
+                          <span className="ier-remark-label">Remark:</span>
+                          <button
+                            type="button"
+                            className="outline-btn"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleIERRemark(ierEntry, "qualified");
+                            }}
+                            disabled={remarkUpdatingId === ierEntry.id}
+                          >
+                            Mark Qualified
+                          </button>
+                          <button
+                            type="button"
+                            className="outline-btn danger"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleIERRemark(ierEntry, "disqualified");
+                            }}
+                            disabled={remarkUpdatingId === ierEntry.id}
+                          >
+                            Mark Disqualified
+                          </button>
+                          <button
+                            type="button"
+                            className="outline-btn subtle"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleIERRemark(ierEntry, "pending");
+                            }}
+                            disabled={remarkUpdatingId === ierEntry.id}
+                          >
+                            Clear Remark
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   {(() => {
                     const sections = [
                       {

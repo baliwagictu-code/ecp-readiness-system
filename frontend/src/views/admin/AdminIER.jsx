@@ -1,139 +1,591 @@
 import "./AdminIER.css";
-import { useParams } from "react-router-dom";
-import { useRef } from "react";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "react-toastify";
+import {
+  listIER,
+  getIER,
+  deleteIER,
+  setIERRemark
+} from "../../services/ierApi";
 
-// ------------------------------
-// MOCK DATA (Replace later)
-// ------------------------------
-const ierData = {
-  name: "Juan Dela Cruz",
-  position: "Teacher II",
-  targetPosition: "Master Teacher I",
-  readinessScore: 62,
-  ipcrfRating: "4.3 (Meets Requirement)",
-  achievementsCompleted: "12 / 20",
-  ppstIndicators: "18 / 24",
-  overallDecision: "Needs Improvement",
-  recommendations: [
-    "Add more PPST-aligned achievements.",
-    "Upload missing certificates for Domain 4.",
-    "Participate in at least 1 more LAC session."
-  ],
-  documents: [
-    { name: "Certificate of Employment", status: "✔ Submitted" },
-    { name: "Performance Ratings (3 yrs)", status: "✔ Submitted" },
-    { name: "Reclassification Form (RFTP)", status: "✖ Missing" },
-    { name: "TOR & Diploma", status: "✔ Submitted" },
-    { name: "Service Record & Latest Appointment", status: "✖ Incomplete" },
-    { name: "PDS (CS Form 212)", status: "✔ Submitted" }
-  ]
+function formatDate(value) {
+  if (!value) return "--";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return String(value);
+  return parsed.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  });
+}
+
+function formatDateTime(value) {
+  if (!value) return "--";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return String(value);
+  return parsed.toLocaleString();
+}
+
+const REMARK_LABELS = {
+  pending: "Pending",
+  qualified: "Qualified",
+  disqualified: "Disqualified"
 };
 
-// ------------------------------
-
 export default function AdminIER() {
-  const { id } = useParams();
+  const [entries, setEntries] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [filters, setFilters] = useState({
+    search: "",
+    status: "all",
+    position: "all",
+    year: "all"
+  });
+  const [detailModal, setDetailModal] = useState(null);
+  const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
+  const [removingId, setRemovingId] = useState(null);
 
-  const pdfRef = useRef(null);
+  useEffect(() => {
+    loadEntries();
+  }, []);
 
-  // ------------------------------
-  // PDF EXPORT FUNCTION
-  // ------------------------------
-  const exportToPDF = async () => {
-    const element = pdfRef.current;
+  async function loadEntries() {
+    try {
+      setLoading(true);
+      const response = await listIER();
+      const data = Array.isArray(response.data) ? response.data : [];
+      setEntries(data);
+    } catch (error) {
+      console.error("ier list", error);
+      const message = error?.response?.data?.message || "Failed to load IER entries";
+      toast.error(message);
+      setEntries([]);
+    } finally {
+      setLoading(false);
+    }
+  }
 
-    const canvas = await html2canvas(element, {
-      scale: 2,
-      useCORS: true
+  const positions = useMemo(() => {
+    const set = new Set();
+    entries.forEach((entry) => {
+      if (entry.targetPosition) {
+        set.add(entry.targetPosition);
+      }
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [entries]);
+
+  const years = useMemo(() => {
+    const set = new Set();
+    entries.forEach((entry) => {
+      if (entry.applicationYear) {
+        set.add(entry.applicationYear);
+      }
+    });
+    return Array.from(set).sort((a, b) => b - a);
+  }, [entries]);
+
+  const filteredEntries = useMemo(() => {
+    const query = filters.search.trim().toLowerCase();
+    return entries.filter((entry) => {
+      if (filters.status !== "all" && entry.remarkStatus !== filters.status) {
+        return false;
+      }
+
+      if (filters.position !== "all") {
+        if ((entry.targetPosition || "").toLowerCase() !== filters.position.toLowerCase()) {
+          return false;
+        }
+      }
+
+      if (filters.year !== "all") {
+        if (String(entry.applicationYear) !== String(filters.year)) {
+          return false;
+        }
+      }
+
+      if (!query) {
+        return true;
+      }
+
+      const haystack = [
+        entry.applicationCode,
+        entry.gradeLevel,
+        entry.targetPosition,
+        entry.teacher?.email
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      return haystack.includes(query);
+    });
+  }, [entries, filters]);
+
+  const groupedEntries = useMemo(() => {
+    const map = new Map();
+    filteredEntries.forEach((entry) => {
+      const key = entry.targetPosition || "Unspecified Position";
+      if (!map.has(key)) {
+        map.set(key, []);
+      }
+      map.get(key).push(entry);
     });
 
-    const imgData = canvas.toDataURL("image/png");
-    const pdf = new jsPDF("p", "mm", "a4");
+    return Array.from(map.entries()).map(([position, items]) => {
+      const sorted = [...items].sort((a, b) => {
+        if (a.applicationYear !== b.applicationYear) {
+          return b.applicationYear - a.applicationYear;
+        }
+        return a.sequenceNumber - b.sequenceNumber;
+      });
+      return [position, sorted];
+    });
+  }, [filteredEntries]);
 
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+  function updateFilter(key, value) {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  }
 
-    pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+  async function openDetail(entry) {
+    setDetailModal({ loading: true, data: null, entryId: entry.id });
+    try {
+      const response = await getIER(entry.id);
+      setDetailModal({ loading: false, data: response.data, entryId: entry.id });
+    } catch (error) {
+      console.error("ier detail", error);
+      const message = error?.response?.data?.message || "Failed to load details";
+      toast.error(message);
+      setDetailModal(null);
+    }
+  }
 
-    pdf.save(`IER_${ierData.name.replace(/\s+/g, "_")}.pdf`);
-  };
+  function closeDetailModal() {
+    setDetailModal(null);
+  }
+
+  async function handleRemark(entry, status) {
+    if (!entry || !status) return;
+    if (remarkUpdatingId) return;
+
+    let note = null;
+    if (status !== "pending") {
+      const input = window.prompt(`Add a note for marking as ${status.toUpperCase()} (optional):`);
+      note = input ? input.trim() : null;
+    }
+
+    setRemarkUpdatingId(entry.id);
+    try {
+      await setIERRemark(entry.id, { status, note });
+      toast.success(`Remark updated to ${status.toUpperCase()}`);
+      await loadEntries();
+    } catch (error) {
+      console.error("ier remark", error);
+      const message = error?.response?.data?.message || "Failed to update remark";
+      toast.error(message);
+    } finally {
+      setRemarkUpdatingId(null);
+    }
+  }
+
+  async function handleRemove(entry) {
+    if (!entry) return;
+    if (removingId) return;
+
+    const confirmed = window.confirm(
+      `Remove ${entry.teacher?.email || "this teacher"} from the IER?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setRemovingId(entry.id);
+    try {
+      await deleteIER(entry.id);
+      toast.success("Teacher removed from IER");
+      await loadEntries();
+    } catch (error) {
+      console.error("ier remove", error);
+      const message = error?.response?.data?.message || "Failed to remove entry";
+      toast.error(message);
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
+  const entriesCount = filteredEntries.length;
 
   return (
-    <div className="ier-container">
+    <div className="ier-admin-container">
+      <header className="ier-header">
+        <h1>Initial Evaluation Result</h1>
+        <p>Manage teachers who are queued for the Initial Evaluation Result (IER) listing.</p>
+      </header>
 
-      {/* CONTENT TO EXPORT */}
-      <div ref={pdfRef} className="ier-export-area">
+      <div className="ier-filters">
+        <input
+          type="text"
+          className="ier-search"
+          placeholder="Search by email, code, or position"
+          value={filters.search}
+          onChange={(event) => updateFilter("search", event.target.value)}
+        />
 
-        <h1 className="ier-title">Initial Evaluation Result (IER)</h1>
-        <p className="ier-subtitle">Teacher: {ierData.name}</p>
+        <select
+          className="ier-select"
+          value={filters.position}
+          onChange={(event) => updateFilter("position", event.target.value)}
+        >
+          <option value="all">All Positions</option>
+          {positions.map((position) => (
+            <option key={position} value={position}>{position}</option>
+          ))}
+        </select>
 
-        {/* Teacher Info */}
-        <div className="ier-card">
-          <h2>Teacher Information</h2>
-          <p><strong>Name:</strong> {ierData.name}</p>
-          <p><strong>Current Position:</strong> {ierData.position}</p>
-          <p><strong>Target Position:</strong> {ierData.targetPosition}</p>
-        </div>
+        <select
+          className="ier-select"
+          value={filters.year}
+          onChange={(event) => updateFilter("year", event.target.value)}
+        >
+          <option value="all">All Years</option>
+          {years.map((year) => (
+            <option key={year} value={year}>{year}</option>
+          ))}
+        </select>
 
-        {/* IER Summary */}
-        <div className="ier-grid">
-          <div className="ier-card">
-            <h3>Readiness Score</h3>
-            <p className="ier-value">{ierData.readinessScore}%</p>
-          </div>
-
-          <div className="ier-card">
-            <h3>IPCRF Rating</h3>
-            <p className="ier-value">{ierData.ipcrfRating}</p>
-          </div>
-
-          <div className="ier-card">
-            <h3>Achievements</h3>
-            <p className="ier-value">{ierData.achievementsCompleted}</p>
-          </div>
-
-          <div className="ier-card">
-            <h3>PPST Indicators</h3>
-            <p className="ier-value">{ierData.ppstIndicators}</p>
-          </div>
-        </div>
-
-        {/* Documents */}
-        <h2 className="section-title">Document Validation</h2>
-        <div className="ier-doc-list">
-          {ierData.documents.map((doc, index) => (
-            <div key={index} className="ier-doc-item">
-              <span>{doc.name}</span>
-              <span className={doc.status.includes("✔") ? "status-good" : "status-bad"}>
-                {doc.status}
-              </span>
-            </div>
+        <div className="ier-status-filters">
+          {[
+            { key: "all", label: "All" },
+            { key: "pending", label: "Pending" },
+            { key: "qualified", label: "Qualified" },
+            { key: "disqualified", label: "Disqualified" }
+          ].map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              className={`ier-status-btn ${filters.status === option.key ? "active" : ""}`}
+              onClick={() => updateFilter("status", option.key)}
+            >
+              {option.label}
+            </button>
           ))}
         </div>
-
-        {/* Final Decision */}
-        <div className="ier-final">
-          <h2>Final Evaluation Decision</h2>
-          <p className="decision-text">{ierData.overallDecision}</p>
-        </div>
-
-        {/* Recommendations */}
-        <h2 className="section-title">Recommendations</h2>
-        <ul className="ier-list">
-          {ierData.recommendations.map((r, i) => (
-            <li key={i}>• {r}</li>
-          ))}
-        </ul>
-
       </div>
 
-      {/* EXPORT BUTTON */}
-      <button className="ier-btn" onClick={exportToPDF}>
-        Export as PDF
-      </button>
+      <div className="ier-summary">
+        {loading ? (
+          <p>Loading IER entries...</p>
+        ) : entriesCount === 0 ? (
+          <p>No teachers are currently listed in the IER.</p>
+        ) : (
+          <p>{entriesCount} teacher{entriesCount === 1 ? "" : "s"} match the selected filters.</p>
+        )}
+      </div>
 
+      {!loading && groupedEntries.map(([position, items]) => (
+        <section key={position} className="ier-section">
+          <header className="ier-section-header">
+            <h2>{position}</h2>
+            <span>{items.length} teacher{items.length === 1 ? "" : "s"}</span>
+          </header>
+
+          <div className="ier-table-wrapper">
+            <table className="ier-table">
+              <thead>
+                <tr>
+                  <th>Application Code</th>
+                  <th>Teacher</th>
+                  <th>Grade Level</th>
+                  <th>Education</th>
+                  <th>Training</th>
+                  <th>Experience</th>
+                  <th>Eligibility</th>
+                  <th>Performance</th>
+                  <th>Remark</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((entry) => {
+                  const remarkStatus = entry.remarkStatus || "pending";
+                  const educationSummary = entry.selectedEducation
+                    ? `${entry.selectedEducation.level || ""} ${entry.selectedEducation.degreeTitle || ""}`.trim()
+                    : "--";
+                  const trainingSummary = entry.selectedTraining
+                    ? `${entry.selectedTraining.title || "--"}`
+                    : "--";
+                  const experienceSummary = entry.selectedExperience
+                    ? `${entry.selectedExperience.positionTitle || "--"}`
+                    : "--";
+                  const eligibilitySummary = entry.selectedEligibility?.eligibilityType || "--";
+
+                  return (
+                    <tr key={entry.id}>
+                      <td>{entry.applicationCode}</td>
+                      <td>
+                        <div className="ier-cell-strong">{entry.teacher?.email || "--"}</div>
+                        <small>ID: {entry.teacherId}</small>
+                      </td>
+                      <td>{entry.gradeLevel || "--"}</td>
+                      <td>{educationSummary}</td>
+                      <td>
+                        <div className="ier-cell-strong">{trainingSummary}</div>
+                        <small>{entry.trainingHoursTotal} hrs total</small>
+                      </td>
+                      <td>
+                        <div className="ier-cell-strong">{experienceSummary}</div>
+                        <small>{Number(entry.experienceYearsTotal || 0).toFixed(2)} yrs</small>
+                      </td>
+                      <td>{eligibilitySummary}</td>
+                      <td>{entry.performanceStatus || "Not evaluated"}</td>
+                      <td>
+                        <span className={`ier-remark-badge status-${remarkStatus}`}>
+                          {REMARK_LABELS[remarkStatus] || remarkStatus}
+                        </span>
+                        {entry.remarkNote && (
+                          <small className="ier-remark-note">Note: {entry.remarkNote}</small>
+                        )}
+                        <div className="ier-remark-controls">
+                          <button
+                            type="button"
+                            className="ier-outline-btn"
+                            onClick={() => handleRemark(entry, "qualified")}
+                            disabled={remarkUpdatingId === entry.id}
+                          >
+                            Qualify
+                          </button>
+                          <button
+                            type="button"
+                            className="ier-outline-btn danger"
+                            onClick={() => handleRemark(entry, "disqualified")}
+                            disabled={remarkUpdatingId === entry.id}
+                          >
+                            Disqualify
+                          </button>
+                          <button
+                            type="button"
+                            className="ier-outline-btn subtle"
+                            onClick={() => handleRemark(entry, "pending")}
+                            disabled={remarkUpdatingId === entry.id}
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="ier-actions">
+                          <button
+                            type="button"
+                            className="ier-outline-btn"
+                            onClick={() => openDetail(entry)}
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            className="ier-outline-btn danger"
+                            onClick={() => handleRemove(entry)}
+                            disabled={removingId === entry.id}
+                          >
+                            {removingId === entry.id ? "Removing..." : "Remove"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+
+      {detailModal && (
+        <div className="ier-modal-backdrop" onClick={closeDetailModal}>
+          <div
+            className="ier-modal-content"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="ier-modal-header">
+              <h2>IER Details</h2>
+              <button type="button" className="ier-modal-close" onClick={closeDetailModal}>
+                ×
+              </button>
+            </div>
+            <div className="ier-modal-body">
+              {detailModal.loading || !detailModal.data ? (
+                <p>Loading details...</p>
+              ) : (
+                <>
+                  <div className="ier-detail-summary">
+                    <div>
+                      <span className="ier-detail-label">Application Code</span>
+                      <strong>{detailModal.data.entry.applicationCode}</strong>
+                    </div>
+                    <div>
+                      <span className="ier-detail-label">Teacher</span>
+                      <strong>{detailModal.data.entry.teacher?.email || "--"}</strong>
+                    </div>
+                    <div>
+                      <span className="ier-detail-label">Remark Status</span>
+                      <strong>{REMARK_LABELS[detailModal.data.entry.remarkStatus] || detailModal.data.entry.remarkStatus}</strong>
+                    </div>
+                    {detailModal.data.entry.remarkNote && (
+                      <div>
+                        <span className="ier-detail-label">Remark Note</span>
+                        <p>{detailModal.data.entry.remarkNote}</p>
+                      </div>
+                    )}
+                    <div>
+                      <span className="ier-detail-label">Last Updated</span>
+                      <strong>{formatDateTime(detailModal.data.entry.updatedAt)}</strong>
+                    </div>
+                  </div>
+
+                  <section className="ier-detail-section">
+                    <h3>Selected Highlights</h3>
+                    <div className="ier-highlight-grid">
+                      <div>
+                        <span className="ier-detail-label">Education</span>
+                        <p>{detailModal.data.entry.selectedEducation ? `${detailModal.data.entry.selectedEducation.level || ""} ${detailModal.data.entry.selectedEducation.degreeTitle || ""}`.trim() : "--"}</p>
+                      </div>
+                      <div>
+                        <span className="ier-detail-label">Training</span>
+                        <p>{detailModal.data.entry.selectedTraining?.title || "--"}</p>
+                      </div>
+                      <div>
+                        <span className="ier-detail-label">Experience</span>
+                        <p>{detailModal.data.entry.selectedExperience?.positionTitle || "--"}</p>
+                      </div>
+                      <div>
+                        <span className="ier-detail-label">Eligibility</span>
+                        <p>{detailModal.data.entry.selectedEligibility?.eligibilityType || "--"}</p>
+                      </div>
+                      <div>
+                        <span className="ier-detail-label">Performance</span>
+                        <p>{detailModal.data.entry.performanceStatus || "Not evaluated"}</p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="ier-detail-section">
+                    <h3>Approved Records</h3>
+                    <div className="ier-detail-columns">
+                      <div>
+                        <h4>Education</h4>
+                        {detailModal.data.educationOptions.length === 0 ? (
+                          <p className="ier-empty">No approved education records.</p>
+                        ) : (
+                          <ul className="ier-evidence-list">
+                            {detailModal.data.educationOptions.map((record) => (
+                              <li key={record.id}>
+                                <div>
+                                  <strong>{record.level}</strong>
+                                  <span>{record.degreeTitle}</span>
+                                  <small>{record.school}</small>
+                                </div>
+                                {record.evidenceLink && (
+                                  <button type="button" onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}>View</button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div>
+                        <h4>Training</h4>
+                        {detailModal.data.trainingRecords.length === 0 ? (
+                          <p className="ier-empty">No approved training records.</p>
+                        ) : (
+                          <ul className="ier-evidence-list">
+                            {detailModal.data.trainingRecords.map((record) => (
+                              <li key={record.id}>
+                                <div>
+                                  <strong>{record.title}</strong>
+                                  <span>{record.provider}</span>
+                                  <small>{formatDate(record.startDate)} - {formatDate(record.endDate)} | {record.hours} hrs</small>
+                                </div>
+                                {record.evidenceLink && (
+                                  <button type="button" onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}>View</button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div>
+                        <h4>Experience</h4>
+                        {detailModal.data.experienceRecords.length === 0 ? (
+                          <p className="ier-empty">No approved experience records.</p>
+                        ) : (
+                          <ul className="ier-evidence-list">
+                            {detailModal.data.experienceRecords.map((record) => (
+                              <li key={record.id}>
+                                <div>
+                                  <strong>{record.positionTitle}</strong>
+                                  <span>{record.employerName}</span>
+                                  <small>{formatDate(record.startDate)} - {record.isCurrent ? "Present" : formatDate(record.endDate)}</small>
+                                </div>
+                                {record.evidenceLink && (
+                                  <button type="button" onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}>View</button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div>
+                        <h4>Eligibility</h4>
+                        {detailModal.data.eligibilityOptions.length === 0 ? (
+                          <p className="ier-empty">No approved eligibility records.</p>
+                        ) : (
+                          <ul className="ier-evidence-list">
+                            {detailModal.data.eligibilityOptions.map((record) => (
+                              <li key={record.id}>
+                                <div>
+                                  <strong>{record.eligibilityType}</strong>
+                                  <span>Exam Date: {formatDate(record.examinationDate)}</span>
+                                  {record.rating && <small>Rating: {record.rating}</small>}
+                                </div>
+                                {record.evidenceLink && (
+                                  <button type="button" onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}>View</button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="ier-detail-section">
+                    <h3>Performance Records</h3>
+                    {detailModal.data.performanceRecords.length === 0 ? (
+                      <p className="ier-empty">No IPCRF records found.</p>
+                    ) : (
+                      <ul className="ier-performance-list">
+                        {detailModal.data.performanceRecords.map((record) => (
+                          <li key={record.id}>
+                            <div>
+                              <strong>SY {record.year}</strong>
+                              <span>Rating: {record.rating ?? "--"}</span>
+                              <small>Status: {record.status}</small>
+                            </div>
+                            {record.file_path && (
+                              <button type="button" onClick={() => window.open(record.file_path, "_blank", "noopener")}>View</button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
