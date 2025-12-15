@@ -34,6 +34,8 @@ import {
   listIER,
   setIERRemark
 } from "../../services/ierApi";
+import { POSITION_TITLE_OPTIONS } from "../../constants/positionTitles";
+import { GRADE_LEVEL_OPTIONS, getGradeLevelLabel } from "../../constants/gradeLevels";
 
 const SECTION_FILTERS = [
   { key: "education", label: "Education" },
@@ -146,6 +148,101 @@ const ELIGIBILITY_PRIORITY = {
   PBET: 3
 };
 
+const METRIC_GROUPS = [
+  {
+    type: "COI",
+    rating: "Very Satisfactory",
+    fields: [
+      { label: "Proficient", formKey: "coiVsProficient", recordKey: "coi_vs_proficient" },
+      { label: "Highly Proficient", formKey: "coiVsHighlyProficient", recordKey: "coi_vs_highly_proficient" },
+      { label: "Distinguished", formKey: "coiVsDistinguished", recordKey: "coi_vs_distinguished" }
+    ]
+  },
+  {
+    type: "NCOI",
+    rating: "Very Satisfactory",
+    fields: [
+      { label: "Proficient", formKey: "ncoiVsProficient", recordKey: "ncoi_vs_proficient" },
+      { label: "Highly Proficient", formKey: "ncoiVsHighlyProficient", recordKey: "ncoi_vs_highly_proficient" },
+      { label: "Distinguished", formKey: "ncoiVsDistinguished", recordKey: "ncoi_vs_distinguished" }
+    ]
+  },
+  {
+    type: "COI",
+    rating: "Outstanding",
+    fields: [
+      { label: "Proficient", formKey: "coiOutstandingProficient", recordKey: "coi_outstanding_proficient" },
+      { label: "Highly Proficient", formKey: "coiOutstandingHighlyProficient", recordKey: "coi_outstanding_highly_proficient" },
+      { label: "Distinguished", formKey: "coiOutstandingDistinguished", recordKey: "coi_outstanding_distinguished" }
+    ]
+  },
+  {
+    type: "NCOI",
+    rating: "Outstanding",
+    fields: [
+      { label: "Proficient", formKey: "ncoiOutstandingProficient", recordKey: "ncoi_outstanding_proficient" },
+      { label: "Highly Proficient", formKey: "ncoiOutstandingHighlyProficient", recordKey: "ncoi_outstanding_highly_proficient" },
+      { label: "Distinguished", formKey: "ncoiOutstandingDistinguished", recordKey: "ncoi_outstanding_distinguished" }
+    ]
+  }
+];
+
+const METRIC_FIELD_LIST = METRIC_GROUPS.flatMap((group) => group.fields.map((field) => field.formKey));
+
+function buildMetricHighlights(record) {
+  if (!record) return [];
+
+  const highlights = [];
+
+  METRIC_GROUPS.forEach(({ type, rating, fields }) => {
+    fields.forEach(({ label, recordKey }) => {
+      const rawValue = record?.[recordKey];
+      const numeric = Number(rawValue);
+      if (!Number.isNaN(numeric) && numeric > 0) {
+        highlights.push(`${numeric} ${label} ${type}s at ${rating}`);
+      }
+    });
+  });
+
+  return highlights;
+}
+
+function formatMetricSummary(highlights) {
+  if (!highlights.length) return "";
+  if (highlights.length === 1) return highlights[0];
+  if (highlights.length === 2) return `${highlights[0]} and ${highlights[1]}`;
+  const head = highlights.slice(0, -1).join("; ");
+  const tail = highlights[highlights.length - 1];
+  return `${head}; and ${tail}`;
+}
+
+function recordToMetricsForm(record) {
+  const form = {};
+  METRIC_GROUPS.forEach(({ fields }) => {
+    fields.forEach(({ formKey, recordKey }) => {
+      const value = record?.[recordKey];
+      form[formKey] = value === null || value === undefined ? "" : String(value);
+    });
+  });
+  return form;
+}
+
+function formToMetricsPayload(form) {
+  const payload = {};
+  METRIC_FIELD_LIST.forEach((key) => {
+    if (Object.prototype.hasOwnProperty.call(form, key)) {
+      const rawValue = form[key];
+      if (rawValue === "" || rawValue === null || rawValue === undefined) {
+        payload[key] = null;
+      } else {
+        const numeric = Number(rawValue);
+        payload[key] = Number.isNaN(numeric) ? null : Math.max(0, Math.trunc(numeric));
+      }
+    }
+  });
+  return payload;
+}
+
 function sortEligibilityByPriority(records = []) {
   return [...records].sort((a, b) => {
     const priorityA = ELIGIBILITY_PRIORITY[a.eligibilityType] || 99;
@@ -174,6 +271,8 @@ export default function AdminDocuments() {
   const [ierModal, setIERModal] = useState(null);
   const [ierSubmitting, setIERSubmitting] = useState(false);
   const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
+  const [metricsModal, setMetricsModal] = useState(null);
+  const [metricsSubmitting, setMetricsSubmitting] = useState(false);
 
   useEffect(() => {
     loadDocuments();
@@ -438,6 +537,51 @@ export default function AdminDocuments() {
     }
   }
 
+  function openMetricsModal(teacher, record) {
+    setMetricsModal({
+      teacher,
+      record,
+      form: recordToMetricsForm(record)
+    });
+  }
+
+  function closeMetricsModal() {
+    setMetricsModal(null);
+    setMetricsSubmitting(false);
+  }
+
+  function updateMetricsField(field, value) {
+    setMetricsModal((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        form: {
+          ...prev.form,
+          [field]: value
+        }
+      };
+    });
+  }
+
+  async function submitMetricsModal() {
+    if (!metricsModal) return;
+
+    try {
+      setMetricsSubmitting(true);
+      const payload = formToMetricsPayload(metricsModal.form);
+      const headers = { Authorization: `Bearer ${localStorage.getItem("token")}` };
+      await axios.put(`/api/ipcrf/${metricsModal.record.id}/metrics`, payload, { headers });
+      toast.success("IPCRF metrics updated");
+      closeMetricsModal();
+      loadDocuments();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update IPCRF metrics");
+    } finally {
+      setMetricsSubmitting(false);
+    }
+  }
+
   async function reviewEducation(id, status) {
     let reviewerComments = null;
     if (status === "Rejected") {
@@ -510,8 +654,8 @@ export default function AdminDocuments() {
         experienceYears: Number(experienceYearsTotal.toFixed(2))
       },
       form: {
-        gradeLevel: "",
-        targetPosition: "",
+        gradeLevelCode: "",
+        targetPositionCode: "",
         applicationYear: currentYear,
         educationId: approvedEducation[0]?.id || "",
         trainingId: approvedTraining[0]?.id || "",
@@ -543,7 +687,7 @@ export default function AdminDocuments() {
     if (!ierModal) return;
     const {
       teacher,
-      form: { gradeLevel, targetPosition, applicationYear, educationId, trainingId, experienceId, eligibilityId }
+      form: { gradeLevelCode, targetPositionCode, applicationYear, educationId, trainingId, experienceId, eligibilityId }
     } = ierModal;
 
     if (!educationId || !trainingId || !experienceId || !eligibilityId) {
@@ -557,12 +701,24 @@ export default function AdminDocuments() {
       return;
     }
 
+    if (!gradeLevelCode) {
+      toast.error("Select the teacher's grade level.");
+      return;
+    }
+
+    if (!targetPositionCode) {
+      toast.error("Select the teacher's target position.");
+      return;
+    }
+
     setIERSubmitting(true);
     try {
+      const gradeLevelLabel = getGradeLevelLabel(gradeLevelCode) || null;
       await createIER({
         teacherId: teacher.teacherId,
-        gradeLevel,
-        targetPosition,
+        gradeLevel: gradeLevelLabel,
+        gradeLevelCode,
+        targetPositionCode,
         applicationYear: numericYear,
         educationId,
         trainingId,
@@ -1281,6 +1437,7 @@ export default function AdminDocuments() {
                               const reviewStatus = (record.status || "").toUpperCase() || "PENDING";
                               const statusClass = (record.status || "pending").toLowerCase();
                               const evidenceHref = resolveEvidenceLink(record.file_path);
+                              const metricHighlights = buildMetricHighlights(record);
 
                               return (
                                 <div key={record.id} className="doc-row">
@@ -1289,12 +1446,21 @@ export default function AdminDocuments() {
                                     <p className="doc-meta">Final Rating: {ratingText}</p>
                                     <p className="doc-meta">Adjectival Rating: {adjective}</p>
                                     <p className="doc-meta">Performance Status: {statusLabel}</p>
+                                    {metricHighlights.length > 0 && (
+                                      <p className="doc-meta metrics-summary">{formatMetricSummary(metricHighlights)}</p>
+                                    )}
                                     {record.admin_notes && (
                                       <p className="admin-note-text">Admin notes: {record.admin_notes}</p>
                                     )}
                                   </div>
                                   <span className={`doc-status ${statusClass}`}>{reviewStatus}</span>
                                   <div className="doc-actions">
+                                    <button
+                                      className="doc-btn metrics-btn"
+                                      onClick={() => openMetricsModal(teacher, record)}
+                                    >
+                                      Metrics
+                                    </button>
                                     <button
                                       className="doc-btn view-btn"
                                       onClick={() => {
@@ -1420,6 +1586,63 @@ export default function AdminDocuments() {
         })}
       </div>
 
+      {metricsModal && (
+        <div className="modal-backdrop" onClick={closeMetricsModal}>
+          <div
+            className="modal-content metrics-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <h2>Update IPCRF Metrics</h2>
+              <button type="button" className="modal-close" onClick={closeMetricsModal}>
+                ×
+              </button>
+            </div>
+            <div className="modal-body">
+              <p className="modal-description">
+                Teacher: <strong>{metricsModal.teacher.email || `Teacher ${metricsModal.teacher.teacherId}`}</strong>
+              </p>
+              <p className="modal-description">School Year: <strong>{metricsModal.record.year}</strong></p>
+              <div className="metrics-group-wrapper">
+                {METRIC_GROUPS.map((group) => (
+                  <div key={`${group.type}-${group.rating}`} className="metrics-group">
+                    <h4>{group.type} at {group.rating}</h4>
+                    <div className="metrics-grid">
+                      {group.fields.map((field) => (
+                        <label key={field.formKey} className="modal-label">
+                          <span>{field.label}</span>
+                          <input
+                            type="number"
+                            min="0"
+                            className="modal-input"
+                            value={metricsModal.form[field.formKey] ?? ""}
+                            onChange={(event) => updateMetricsField(field.formKey, event.target.value)}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="modal-helper">Leave a field blank if it does not apply.</p>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="modal-secondary-btn" onClick={closeMetricsModal} disabled={metricsSubmitting}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="modal-primary-btn"
+                onClick={submitMetricsModal}
+                disabled={metricsSubmitting}
+              >
+                {metricsSubmitting ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {ierModal && (
         <div className="modal-backdrop" onClick={closeIERModal}>
           <div
@@ -1445,25 +1668,35 @@ export default function AdminDocuments() {
               <div className="ier-modal-grid">
                 <label className="modal-label">
                   Grade Level
-                  <input
-                    type="text"
-                    className="modal-input"
-                    value={ierModal.form.gradeLevel}
-                    onChange={(event) => handleIERFormChange("gradeLevel", event.target.value)}
-                    placeholder="e.g., JHS"
+                  <select
+                    className="modal-select"
+                    value={ierModal.form.gradeLevelCode}
+                    onChange={(event) => handleIERFormChange("gradeLevelCode", event.target.value)}
                     disabled={ierSubmitting}
-                  />
+                  >
+                    <option value="">Select grade level</option>
+                    {GRADE_LEVEL_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <label className="modal-label">
                   Target Position
-                  <input
-                    type="text"
-                    className="modal-input"
-                    value={ierModal.form.targetPosition}
-                    onChange={(event) => handleIERFormChange("targetPosition", event.target.value)}
-                    placeholder="e.g., Master Teacher I"
+                  <select
+                    className="modal-select"
+                    value={ierModal.form.targetPositionCode}
+                    onChange={(event) => handleIERFormChange("targetPositionCode", event.target.value)}
                     disabled={ierSubmitting}
-                  />
+                  >
+                    <option value="">Select target position</option>
+                    {POSITION_TITLE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <label className="modal-label">
                   Application Year

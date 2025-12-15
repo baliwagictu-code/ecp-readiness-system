@@ -6,7 +6,8 @@ const validate = require("../middleware/validate.middleware");
 const {
   createIPCRFSchema,
   updateIPCRFSchema,
-  rejectIPCRFSchema
+  rejectIPCRFSchema,
+  updateIPCRFMetricsSchema
 } = require("../validators/ipcrf.validators");
 
 const {
@@ -16,7 +17,8 @@ const {
   approveIPCRF,
   rejectIPCRF,
   resubmitIPCRF,
-  deleteIPCRF
+  deleteIPCRF,
+  updateIPCRFMetrics
 } = require("../controllers/ipcrf.controller");
 
 // Teacher uploads
@@ -31,6 +33,9 @@ router.get("/teacher/:teacherId", auth, getTeacherIPCRF);
 
 // Admin: fetch all IPCRF
 router.get("/admin/all", auth, getAllIPCRFRecords);
+
+// Admin metrics update
+router.put("/:id/metrics", auth, validate(updateIPCRFMetricsSchema), updateIPCRFMetrics);
 
 // Admin approval
 router.put("/:id/approve", auth, approveIPCRF);

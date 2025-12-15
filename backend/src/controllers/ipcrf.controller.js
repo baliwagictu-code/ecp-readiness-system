@@ -35,6 +35,34 @@ async function logIPCRFAction({ teacherId, actor, action, details }) {
   }
 }
 
+const METRIC_FIELDS = [
+  { bodyKey: "coiVsProficient", column: "coi_vs_proficient" },
+  { bodyKey: "coiVsHighlyProficient", column: "coi_vs_highly_proficient" },
+  { bodyKey: "coiVsDistinguished", column: "coi_vs_distinguished" },
+  { bodyKey: "ncoiVsProficient", column: "ncoi_vs_proficient" },
+  { bodyKey: "ncoiVsHighlyProficient", column: "ncoi_vs_highly_proficient" },
+  { bodyKey: "ncoiVsDistinguished", column: "ncoi_vs_distinguished" },
+  { bodyKey: "coiOutstandingProficient", column: "coi_outstanding_proficient" },
+  { bodyKey: "coiOutstandingHighlyProficient", column: "coi_outstanding_highly_proficient" },
+  { bodyKey: "coiOutstandingDistinguished", column: "coi_outstanding_distinguished" },
+  { bodyKey: "ncoiOutstandingProficient", column: "ncoi_outstanding_proficient" },
+  { bodyKey: "ncoiOutstandingHighlyProficient", column: "ncoi_outstanding_highly_proficient" },
+  { bodyKey: "ncoiOutstandingDistinguished", column: "ncoi_outstanding_distinguished" }
+];
+
+function normalizeMetricValue(value) {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) {
+    return null;
+  }
+
+  return Math.trunc(numeric);
+}
+
 exports.uploadIPCRF = async (req, res) => {
   try {
     const teacher_id = resolveTeacherId(req, req.query.teacher_id);
@@ -240,6 +268,64 @@ exports.rejectIPCRF = async (req, res) => {
 
   } catch (err) {
     console.error("Reject IPCRF Error:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.updateIPCRFMetrics = async (req, res) => {
+  try {
+    if (req.user?.role !== "admin") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const { id } = req.params;
+    const numericId = Number(id);
+
+    if (Number.isNaN(numericId) || numericId <= 0) {
+      return res.status(400).json({ message: "Invalid record identifier." });
+    }
+
+    const updateClauses = [];
+    const values = [numericId];
+
+    METRIC_FIELDS.forEach((field) => {
+      if (Object.prototype.hasOwnProperty.call(req.body, field.bodyKey)) {
+        const normalized = normalizeMetricValue(req.body[field.bodyKey]);
+        updateClauses.push(`${field.column} = $${values.length + 1}`);
+        values.push(normalized);
+      }
+    });
+
+    if (!updateClauses.length) {
+      return res.status(400).json({ message: "No metrics provided." });
+    }
+
+    const result = await db.query(
+      `
+        UPDATE ipcrf
+        SET ${updateClauses.join(", ")}
+        WHERE id = $1
+        RETURNING *;
+      `,
+      values
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ message: "Not found" });
+    }
+
+    const record = result.rows[0];
+
+    await logIPCRFAction({
+      teacherId: record.teacher_id,
+      actor: req.user,
+      action: "metrics_updated",
+      details: `Updated IPCRF metrics for SY ${record.year}`
+    });
+
+    res.json({ message: "IPCRF metrics updated", record });
+  } catch (err) {
+    console.error("Update IPCRF metrics error:", err);
     res.status(500).json({ message: "Server error" });
   }
 };

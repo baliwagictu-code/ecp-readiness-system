@@ -445,11 +445,13 @@
 .doc-actions .view-btn  { background: #28a745 !important; }
 .doc-actions .approve-btn { background: #1e4c8a !important; }
 .doc-actions .reject-btn { background: #d9534f !important; }
+.doc-actions .metrics-btn { background: #6c63ff !important; }
 
 /* Hover states */
 .doc-actions .view-btn:hover    { background: #218838 !important; }
 .doc-actions .approve-btn:hover { background: #163a6a !important; }
 .doc-actions .reject-btn:hover  { background: #c9302c !important; }
+.doc-actions .metrics-btn:hover { background: #574ed6 !important; }
 
 .doc-actions button:disabled {
   opacity: 0.6;
@@ -473,6 +475,12 @@
   margin-top: 6px;
   font-size: 0.9rem;
   color: #d9534f;
+}
+
+.metrics-summary {
+  margin-top: 6px;
+  font-weight: 600;
+  color: #1e4c8a;
 }
 
 .section-block {
@@ -689,6 +697,10 @@
   overflow: hidden;
 }
 
+.metrics-modal {
+  width: min(640px, calc(100% - 32px));
+}
+
 .modal-logs {
   width: min(520px, calc(100% - 32px));
 }
@@ -767,6 +779,30 @@
 
 .ier-modal {
   width: min(560px, calc(100% - 32px));
+}
+
+.metrics-group-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.metrics-group h4 {
+  margin: 0 0 12px;
+  color: #1e4c8a;
+  font-size: 16px;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.metrics-grid .modal-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .ier-modal-grid {

@@ -11,8 +11,37 @@ const {
 const { calculateYears } = require("../models/teacherexperience");
 const documentActionLogService = require("./documentactionlogs.service");
 const db = require("../db");
+const {
+  resolvePosition,
+  attachPositionMeta
+} = require("../constants/positionTitles");
+const {
+  resolveGradeLevel,
+  attachGradeLevelMeta
+} = require("../constants/gradeLevels");
 
 const REMARK_STATUSES = ["pending", "qualified", "disqualified"];
+
+function serializeExperience(record) {
+  if (!record) return record;
+  if (typeof record.toJSON === "function") {
+    return attachPositionMeta(record.toJSON());
+  }
+  return attachPositionMeta(record);
+}
+
+function serializeIerEntry(entry) {
+  if (!entry) return null;
+  const plain = typeof entry.toJSON === "function" ? entry.toJSON() : entry;
+  const withGradeMeta = attachGradeLevelMeta(plain, { labelKey: "gradeLevel", codeKey: "gradeLevelCode" });
+  const enriched = attachPositionMeta(withGradeMeta, { labelKey: "targetPosition", codeKey: "targetPositionCode" });
+
+  if (enriched.selectedExperience) {
+    enriched.selectedExperience = attachPositionMeta(enriched.selectedExperience);
+  }
+
+  return enriched;
+}
 
 function sanitizeSegment(value, fallback) {
   if (!value || typeof value !== "string") {
@@ -72,8 +101,10 @@ async function fetchLatestPerformance(teacherId) {
 }
 
 function buildApplicationCode({ gradeLevel, targetPosition, applicationYear, sequenceNumber }) {
-  const gradeSegment = sanitizeSegment(gradeLevel, "UNK");
-  const targetSegment = sanitizeSegment(targetPosition, "UNK");
+  const gradeMeta = resolveGradeLevel({ code: gradeLevel, label: gradeLevel });
+  const positionMeta = resolvePosition({ code: targetPosition, label: targetPosition });
+  const gradeSegment = sanitizeSegment(gradeMeta ? gradeMeta.code : gradeLevel, "UNK");
+  const targetSegment = sanitizeSegment(positionMeta ? positionMeta.code : targetPosition, "UNK");
   const sequenceSegment = String(sequenceNumber).padStart(4, "0");
   return `${gradeSegment}-${targetSegment}-${applicationYear}-${sequenceSegment}`;
 }
@@ -128,7 +159,9 @@ exports.createEntry = async (req, res) => {
   const {
     teacherId,
     gradeLevel,
+    gradeLevelCode,
     targetPosition,
+    targetPositionCode,
     applicationYear,
     educationId,
     trainingId,
@@ -151,6 +184,22 @@ exports.createEntry = async (req, res) => {
   }
 
   const normalizedYear = Number(applicationYear) || new Date().getFullYear();
+  const positionMeta = resolvePosition({ code: targetPositionCode, label: targetPosition });
+  if (targetPositionCode && !positionMeta) {
+    return res.status(400).json({ message: "Invalid target position code" });
+  }
+
+  const gradeMeta = resolveGradeLevel({ code: gradeLevelCode, label: gradeLevel });
+  if (!gradeMeta) {
+    return res.status(400).json({ message: "Invalid grade level" });
+  }
+
+  const storedTargetPosition = positionMeta
+    ? positionMeta.label
+    : targetPosition
+      ? String(targetPosition).trim() || null
+      : null;
+  const storedGradeLevel = gradeMeta.label;
 
   const transaction = await sequelize.transaction();
 
@@ -198,9 +247,12 @@ exports.createEntry = async (req, res) => {
       ? derivePerformanceStatus(performanceRecord.rating)
       : "Not evaluated";
 
+    const targetForCode = positionMeta ? positionMeta.code : storedTargetPosition;
+    const gradeForCode = gradeMeta.code;
+
     const applicationCode = buildApplicationCode({
-      gradeLevel,
-      targetPosition,
+      gradeLevel: gradeForCode,
+      targetPosition: targetForCode,
       applicationYear: normalizedYear,
       sequenceNumber
     });
@@ -208,8 +260,8 @@ exports.createEntry = async (req, res) => {
     const entry = await TeacherIER.create(
       {
         teacherId,
-        gradeLevel: gradeLevel ? gradeLevel.trim() : null,
-        targetPosition: targetPosition ? targetPosition.trim() : null,
+        gradeLevel: storedGradeLevel,
+        targetPosition: storedTargetPosition,
         applicationYear: normalizedYear,
         sequenceNumber,
         applicationCode,
@@ -239,7 +291,7 @@ exports.createEntry = async (req, res) => {
       console.error("IER create log error:", logError);
     }
 
-    return res.status(201).json(entry);
+    return res.status(201).json(serializeIerEntry(entry));
   } catch (error) {
     await transaction.rollback();
     console.error("IER create error:", error);
@@ -266,7 +318,12 @@ exports.listEntries = async (req, res) => {
     }
 
     if (gradeLevel) {
-      where.gradeLevel = { [Op.iLike]: `%${gradeLevel.trim()}%` };
+      const gradeFilterMeta = resolveGradeLevel({ code: gradeLevel, label: gradeLevel });
+      if (gradeFilterMeta) {
+        where.gradeLevel = gradeFilterMeta.label;
+      } else {
+        where.gradeLevel = { [Op.iLike]: `%${gradeLevel.trim()}%` };
+      }
     }
 
     if (status && REMARK_STATUSES.includes(status)) {
@@ -333,14 +390,16 @@ exports.listEntries = async (req, res) => {
     });
 
     const sanitizedEntries = entries
-      .map((entry) => entry.toJSON())
+      .map((entry) => serializeIerEntry(entry))
       .filter((entry) => {
         if (!search) return true;
         const query = search.trim().toLowerCase();
         const haystack = [
           entry.applicationCode,
           entry.gradeLevel,
+          entry.gradeLevelCode,
           entry.targetPosition,
+          entry.targetPositionCode,
           entry.teacher?.email
         ]
           .filter(Boolean)
@@ -350,7 +409,6 @@ exports.listEntries = async (req, res) => {
       });
 
     if (view === "summary") {
-      // reduce payload for summary use-cases
       return res.json(
         sanitizedEntries.map((entry) => ({
           id: entry.id,
@@ -359,7 +417,9 @@ exports.listEntries = async (req, res) => {
           applicationYear: entry.applicationYear,
           sequenceNumber: entry.sequenceNumber,
           gradeLevel: entry.gradeLevel,
+          gradeLevelCode: entry.gradeLevelCode,
           targetPosition: entry.targetPosition,
+          targetPositionCode: entry.targetPositionCode,
           remarkStatus: entry.remarkStatus,
           performanceStatus: entry.performanceStatus,
           trainingHoursTotal: entry.trainingHoursTotal,
@@ -450,10 +510,10 @@ exports.getEntry = async (req, res) => {
   ]);
 
   return res.json({
-    entry: entry.toJSON(),
+    entry: serializeIerEntry(entry),
     educationOptions,
     trainingRecords,
-    experienceRecords,
+    experienceRecords: experienceRecords.map(serializeExperience),
     eligibilityOptions,
     performanceRecords: performanceRecords.rows
   });
@@ -522,7 +582,7 @@ exports.setRemark = async (req, res) => {
     console.error("IER remark log error:", logError);
   }
 
-  return res.json(entry);
+  return res.json(serializeIerEntry(entry));
 };
 
 exports.getEntryForTeacher = async (req, res) => {
@@ -543,5 +603,5 @@ exports.getEntryForTeacher = async (req, res) => {
     return res.json(null);
   }
 
-  return res.json(entry);
+  return res.json(serializeIerEntry(entry));
 };

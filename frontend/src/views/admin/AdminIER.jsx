@@ -7,6 +7,15 @@ import {
   deleteIER,
   setIERRemark
 } from "../../services/ierApi";
+import {
+  POSITION_TITLES,
+  getPositionCodeFromLabel,
+  getPositionLabel
+} from "../../constants/positionTitles";
+import {
+  getGradeLevelLabel,
+  getGradeLevelCodeFromLabel
+} from "../../constants/gradeLevels";
 
 function formatDate(value) {
   if (!value) return "--";
@@ -32,6 +41,8 @@ const REMARK_LABELS = {
   disqualified: "Disqualified"
 };
 
+const UNSPECIFIED_POSITION = "__UNSPECIFIED__";
+
 export default function AdminIER() {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -44,6 +55,30 @@ export default function AdminIER() {
   const [detailModal, setDetailModal] = useState(null);
   const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
   const [removingId, setRemovingId] = useState(null);
+
+  function formatPosition(label, code) {
+    const resolvedLabel = getPositionLabel(code) || label || "--";
+    return code ? `${resolvedLabel} (${code})` : resolvedLabel;
+  }
+
+  function formatGradeLevel(label, code) {
+    const resolvedCode = code || getGradeLevelCodeFromLabel(label);
+    if (resolvedCode) {
+      return resolvedCode;
+    }
+    return label || "--";
+  }
+
+  function getTargetPositionDisplay(entry) {
+    if (!entry) {
+      return "Unspecified Position";
+    }
+    const code = entry.targetPositionCode || getPositionCodeFromLabel(entry.targetPosition);
+    if (code) {
+      return formatPosition(entry.targetPosition, code);
+    }
+    return entry.targetPosition || "Unspecified Position";
+  }
 
   useEffect(() => {
     loadEntries();
@@ -65,14 +100,25 @@ export default function AdminIER() {
     }
   }
 
-  const positions = useMemo(() => {
-    const set = new Set();
+  const positionFilterOptions = useMemo(() => {
+    let hasUnspecified = false;
     entries.forEach((entry) => {
-      if (entry.targetPosition) {
-        set.add(entry.targetPosition);
+      const code = entry.targetPositionCode || getPositionCodeFromLabel(entry.targetPosition);
+      if (!code) {
+        hasUnspecified = true;
       }
     });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
+
+    const options = POSITION_TITLES.map(({ code, label }) => ({
+      value: code,
+      label: `${label} (${code})`
+    }));
+
+    if (hasUnspecified) {
+      options.push({ value: UNSPECIFIED_POSITION, label: "Unspecified Position" });
+    }
+
+    return options;
   }, [entries]);
 
   const years = useMemo(() => {
@@ -93,7 +139,12 @@ export default function AdminIER() {
       }
 
       if (filters.position !== "all") {
-        if ((entry.targetPosition || "").toLowerCase() !== filters.position.toLowerCase()) {
+        const entryCode = entry.targetPositionCode || getPositionCodeFromLabel(entry.targetPosition);
+        if (filters.position === UNSPECIFIED_POSITION) {
+          if (entryCode) {
+            return false;
+          }
+        } else if (entryCode !== filters.position) {
           return false;
         }
       }
@@ -112,6 +163,7 @@ export default function AdminIER() {
         entry.applicationCode,
         entry.gradeLevel,
         entry.targetPosition,
+        entry.targetPositionCode,
         entry.teacher?.email
       ]
         .filter(Boolean)
@@ -125,21 +177,22 @@ export default function AdminIER() {
   const groupedEntries = useMemo(() => {
     const map = new Map();
     filteredEntries.forEach((entry) => {
-      const key = entry.targetPosition || "Unspecified Position";
-      if (!map.has(key)) {
-        map.set(key, []);
+      const display = getTargetPositionDisplay(entry);
+
+      if (!map.has(display)) {
+        map.set(display, []);
       }
-      map.get(key).push(entry);
+      map.get(display).push(entry);
     });
 
-    return Array.from(map.entries()).map(([position, items]) => {
+    return Array.from(map.entries()).map(([display, items]) => {
       const sorted = [...items].sort((a, b) => {
         if (a.applicationYear !== b.applicationYear) {
           return b.applicationYear - a.applicationYear;
         }
         return a.sequenceNumber - b.sequenceNumber;
       });
-      return [position, sorted];
+      return { display, items: sorted };
     });
   }, [filteredEntries]);
 
@@ -238,8 +291,8 @@ export default function AdminIER() {
           onChange={(event) => updateFilter("position", event.target.value)}
         >
           <option value="all">All Positions</option>
-          {positions.map((position) => (
-            <option key={position} value={position}>{position}</option>
+          {positionFilterOptions.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
 
@@ -283,10 +336,10 @@ export default function AdminIER() {
         )}
       </div>
 
-      {!loading && groupedEntries.map(([position, items]) => (
-        <section key={position} className="ier-section">
+      {!loading && groupedEntries.map(({ display, items }) => (
+        <section key={display} className="ier-section">
           <header className="ier-section-header">
-            <h2>{position}</h2>
+            <h2>{display}</h2>
             <span>{items.length} teacher{items.length === 1 ? "" : "s"}</span>
           </header>
 
@@ -316,7 +369,7 @@ export default function AdminIER() {
                     ? `${entry.selectedTraining.title || "--"}`
                     : "--";
                   const experienceSummary = entry.selectedExperience
-                    ? `${entry.selectedExperience.positionTitle || "--"}`
+                    ? formatPosition(entry.selectedExperience.positionTitle, entry.selectedExperience.positionCode)
                     : "--";
                   const eligibilitySummary = entry.selectedEligibility?.eligibilityType || "--";
 
@@ -327,7 +380,7 @@ export default function AdminIER() {
                         <div className="ier-cell-strong">{entry.teacher?.email || "--"}</div>
                         <small>ID: {entry.teacherId}</small>
                       </td>
-                      <td>{entry.gradeLevel || "--"}</td>
+                      <td>{formatGradeLevel(entry.gradeLevel, entry.gradeLevelCode)}</td>
                       <td>{educationSummary}</td>
                       <td>
                         <div className="ier-cell-strong">{trainingSummary}</div>
@@ -428,6 +481,14 @@ export default function AdminIER() {
                       <strong>{detailModal.data.entry.teacher?.email || "--"}</strong>
                     </div>
                     <div>
+                      <span className="ier-detail-label">Grade Level</span>
+                      <strong>{formatGradeLevel(detailModal.data.entry.gradeLevel, detailModal.data.entry.gradeLevelCode)}</strong>
+                    </div>
+                    <div>
+                      <span className="ier-detail-label">Target Position</span>
+                      <strong>{getTargetPositionDisplay(detailModal.data.entry)}</strong>
+                    </div>
+                    <div>
                       <span className="ier-detail-label">Remark Status</span>
                       <strong>{REMARK_LABELS[detailModal.data.entry.remarkStatus] || detailModal.data.entry.remarkStatus}</strong>
                     </div>
@@ -456,7 +517,7 @@ export default function AdminIER() {
                       </div>
                       <div>
                         <span className="ier-detail-label">Experience</span>
-                        <p>{detailModal.data.entry.selectedExperience?.positionTitle || "--"}</p>
+                        <p>{detailModal.data.entry.selectedExperience ? formatPosition(detailModal.data.entry.selectedExperience.positionTitle, detailModal.data.entry.selectedExperience.positionCode) : "--"}</p>
                       </div>
                       <div>
                         <span className="ier-detail-label">Eligibility</span>
@@ -523,7 +584,7 @@ export default function AdminIER() {
                             {detailModal.data.experienceRecords.map((record) => (
                               <li key={record.id}>
                                 <div>
-                                  <strong>{record.positionTitle}</strong>
+                                  <strong>{formatPosition(record.positionTitle, record.positionCode)}</strong>
                                   <span>{record.employerName}</span>
                                   <small>{formatDate(record.startDate)} - {record.isCurrent ? "Present" : formatDate(record.endDate)}</small>
                                 </div>

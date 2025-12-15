@@ -1,10 +1,12 @@
 const Joi = require("joi");
 const { DOCUMENT_TYPES, EXPERIENCE_TYPES } = require("../models/teacherexperience");
+const { POSITION_CODES } = require("../constants/positionTitles");
 
 const baseFields = {
   documentType: Joi.string().valid(...DOCUMENT_TYPES).required(),
   employerName: Joi.string().max(255).required(),
-  positionTitle: Joi.string().max(255).required(),
+  positionCode: Joi.string().valid(...POSITION_CODES).required(),
+  positionTitle: Joi.any().strip(),
   experienceType: Joi.string().valid(...EXPERIENCE_TYPES).required(),
   startDate: Joi.date().iso().required(),
   endDate: Joi.when("isCurrent", {
