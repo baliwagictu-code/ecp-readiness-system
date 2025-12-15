@@ -9,7 +9,8 @@ import {
   FiCheckCircle,
   FiFolderPlus,
   FiTrendingUp,
-  FiChevronDown
+  FiChevronDown,
+  FiBell
 } from "react-icons/fi";
 import { useEffect, useMemo, useState } from "react";
 import ConfirmModal from "./ConfirmModal";
@@ -60,6 +61,13 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
           <Link to="/dashboard" className="menu-link">
             <FiHome className="icon" />
             {!collapsed && <span className="label">Dashboard</span>}
+          </Link>
+        </li>
+
+        <li title="Announcements" className={location.pathname === "/announcements" ? "active" : ""}>
+          <Link to="/announcements" className="menu-link">
+            <FiBell className="icon" />
+            {!collapsed && <span className="label">Announcements</span>}
           </Link>
         </li>
 

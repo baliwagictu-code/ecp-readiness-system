@@ -26,6 +26,7 @@ import Eligibility from "./views/teacher/Eligibility";
 import Training from "./views/teacher/Training";
 import Performance from "./views/teacher/Performance";
 import Experience from "./views/teacher/Experience";
+import TeacherAnnouncements from "./views/teacher/Announcements";
 
 // ADMIN PAGES
 import AdminDashboard from "./views/admin/AdminDashboard";
@@ -34,6 +35,8 @@ import TeacherDetails from "./views/admin/TeacherDetails";
 import Approvals from "./views/admin/Approvals";
 import AdminDocuments from "./views/admin/AdminDocuments";
 import AdminIER from "./views/admin/AdminIER";
+import AdminAnnouncements from "./views/admin/AdminAnnouncements";
+import AdminApplications from "./views/admin/AdminApplications";
 
 // ASSESSOR PAGES
 import AssessorDashboard from "./views/assessor/AssessorDashboard";
@@ -67,6 +70,7 @@ function App() {
               <Route path="/experience" element={<Experience />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/ier" element={<TeacherIER />} />
+              <Route path="/announcements" element={<TeacherAnnouncements />} />
             </Route>
           </Route>
 
@@ -79,6 +83,8 @@ function App() {
               <Route path="approvals" element={<Approvals />} />
               <Route path="documents" element={<AdminDocuments />} />
               <Route path="ier" element={<AdminIER />} />
+              <Route path="announcements" element={<AdminAnnouncements />} />
+              <Route path="applications" element={<AdminApplications />} />
             </Route>
           </Route>
 

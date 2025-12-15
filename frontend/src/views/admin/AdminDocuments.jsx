@@ -142,6 +142,43 @@ function sumApprovedExperienceYears(records = []) {
     .reduce((total, record) => total + calculateExperienceYears(record), 0);
 }
 
+function formatSelectedEducation(record) {
+  if (!record) return null;
+  const segments = [record.level, record.degreeTitle].filter(Boolean);
+  const school = record.school ? `@ ${record.school}` : null;
+  const year = record.yearGraduated ? `(${record.yearGraduated})` : null;
+  return [segments.join(" — "), school, year].filter(Boolean).join(" ").trim() || null;
+}
+
+function formatSelectedTraining(record) {
+  if (!record) return null;
+  const title = record.title || "Training";
+  const provider = record.provider ? ` • ${record.provider}` : "";
+  const hours = record.hours != null ? ` • ${record.hours} hr${Number(record.hours) === 1 ? "" : "s"}` : "";
+  return `${title}${provider}${hours}`.trim();
+}
+
+function formatSelectedExperience(record) {
+  if (!record) return null;
+  const role = record.positionTitle || record.experienceType || "Experience";
+  const employer = record.employerName ? ` @ ${record.employerName}` : "";
+  const start = record.startDate ? new Date(record.startDate) : null;
+  const end = record.endDate ? new Date(record.endDate) : null;
+  const startLabel = start && !Number.isNaN(start.getTime()) ? start.getFullYear() : null;
+  const endLabel = record.isCurrent ? "Present" : end && !Number.isNaN(end.getTime()) ? end.getFullYear() : null;
+  const range = startLabel ? ` • ${startLabel}${endLabel ? `-${endLabel}` : ""}` : "";
+  return `${role}${employer}${range}`.trim();
+}
+
+function formatSelectedEligibility(record) {
+  if (!record) return null;
+  const type = record.eligibilityType || "Eligibility";
+  const examDate = record.examinationDate ? new Date(record.examinationDate) : null;
+  const examLabel = examDate && !Number.isNaN(examDate.getTime()) ? examDate.getFullYear() : null;
+  const rating = record.rating != null ? ` • Rating ${record.rating}` : "";
+  return `${type}${examLabel ? ` (${examLabel})` : ""}${rating}`.trim();
+}
+
 const ELIGIBILITY_PRIORITY = {
   "RA 1080": 1,
   LET: 2,
@@ -1042,6 +1079,74 @@ export default function AdminDocuments() {
             .map(([key]) => key);
           const canCreateIER = !ierEntry && missingRequirements.length === 0;
           const remarkBadge = ierEntry ? ierEntry.remarkStatus : null;
+          const trainingHoursSelected = ierEntry?.trainingHoursTotal ?? trainingHoursTotal;
+          const experienceYearsSelected = ierEntry?.experienceYearsTotal ?? experienceYearsTotal;
+          const latestApprovedIpcrf = ipcrfList.find((record) => (record.status || "").toLowerCase() === "approved");
+          const performanceStatus = ierEntry?.performanceStatus || derivePerformanceStatus(latestApprovedIpcrf?.rating);
+          const performanceRating = latestApprovedIpcrf?.rating != null ? formatRating(latestApprovedIpcrf.rating) : null;
+          const performanceYear = latestApprovedIpcrf?.year;
+          const readinessItems = [
+            {
+              key: "education",
+              label: "Education",
+              ready: requirementChecks.education,
+              value: approvedEducation.length ? `${approvedEducation.length} approved` : "Awaiting approval"
+            },
+            {
+              key: "training",
+              label: "Training",
+              ready: requirementChecks.training,
+              value: `${approvedTraining.length} approved`,
+              extra: `${trainingHoursSelected} hr${Number(trainingHoursSelected) === 1 ? "" : "s"}`
+            },
+            {
+              key: "experience",
+              label: "Experience",
+              ready: requirementChecks.experience,
+              value: `${approvedExperience.length} approved`,
+              extra: `${experienceYearsSelected.toFixed(2)} yrs`
+            },
+            {
+              key: "eligibility",
+              label: "Eligibility",
+              ready: requirementChecks.eligibility,
+              value: approvedEligibility.length ? `${approvedEligibility.length} approved` : "Awaiting approval"
+            },
+            {
+              key: "performance",
+              label: "Performance",
+              ready: performanceStatus && performanceStatus !== "Not evaluated",
+              value: performanceStatus || "Not evaluated",
+              extra: performanceRating ? `${performanceRating}${performanceYear ? ` • SY ${performanceYear}` : ""}` : null
+            }
+          ];
+          const selectedRecords = ierEntry
+            ? [
+                {
+                  key: "education",
+                  label: "Education",
+                  value: formatSelectedEducation(ierEntry.selectedEducation)
+                },
+                {
+                  key: "training",
+                  label: "Training",
+                  value: formatSelectedTraining(ierEntry.selectedTraining)
+                },
+                {
+                  key: "experience",
+                  label: "Experience",
+                  value: formatSelectedExperience(ierEntry.selectedExperience)
+                },
+                {
+                  key: "eligibility",
+                  label: "Eligibility",
+                  value: formatSelectedEligibility(ierEntry.selectedEligibility)
+                }
+              ].filter((record) => Boolean(record.value))
+            : [];
+          const remarkDetails = ierEntry?.remarkNote
+            ? `${ierEntry.remarkAuthor?.email || "Admin"}${ierEntry.remarkedAt ? ` • ${formatDateTime(ierEntry.remarkedAt)}` : ""}: ${ierEntry.remarkNote}`
+            : null;
 
           return (
             <div key={teacher.teacherId} className="teacher-collapse-card">
@@ -1096,29 +1201,29 @@ export default function AdminDocuments() {
                         {ierEntry ? remarkBadge?.toUpperCase() : "NOT LISTED"}
                       </div>
                     </div>
+                    {ierEntry ? (
+                      <div className="ier-meta-row">
+                        <span className="ier-meta-chip">Position: {ierEntry.targetPosition || "--"}</span>
+                        <span className="ier-meta-chip">Level: {ierEntry.gradeLevel || ierEntry.gradeLevelCode || "--"}</span>
+                        <span className="ier-meta-chip">SY: {ierEntry.applicationYear || "--"}</span>
+                        <span className="ier-meta-chip">Sequence: {ierEntry.sequenceNumber || "--"}</span>
+                      </div>
+                    ) : (
+                      <div className="ier-meta-row">
+                        <span className="ier-meta-chip muted">Approve all requirements to enable IER creation.</span>
+                      </div>
+                    )}
                     <div className="ier-summary-grid">
-                      <div>
-                        <span className="ier-summary-label">Approved Education</span>
-                        <span className="ier-summary-value">{approvedEducation.length}</span>
-                      </div>
-                      <div>
-                        <span className="ier-summary-label">Approved Trainings</span>
-                        <span className="ier-summary-value">{approvedTraining.length} • {trainingHoursTotal} hrs</span>
-                      </div>
-                      <div>
-                        <span className="ier-summary-label">Approved Experience</span>
-                        <span className="ier-summary-value">{approvedExperience.length} • {experienceYearsTotal.toFixed(2)} yrs</span>
-                      </div>
-                      <div>
-                        <span className="ier-summary-label">Approved Eligibility</span>
-                        <span className="ier-summary-value">{approvedEligibility.length}</span>
-                      </div>
-                      <div>
-                        <span className="ier-summary-label">Performance Status</span>
-                        <span className="ier-summary-value">
-                          {ierEntry?.performanceStatus || derivePerformanceStatus(ipcrfList.find((record) => record.status === "approved")?.rating)}
-                        </span>
-                      </div>
+                      {readinessItems.map((item) => (
+                        <div key={item.key} className={`ier-summary-item ${item.ready ? "ready" : "missing"}`}>
+                          <span className="ier-summary-label">{item.label}</span>
+                          <span className="ier-summary-value">{item.value}</span>
+                          {item.extra && <span className="ier-summary-extra">{item.extra}</span>}
+                          <span className={`ier-readiness-pill ${item.ready ? "ready" : "missing"}`}>
+                            {item.ready ? "Ready" : "Missing"}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                     <div className="ier-summary-actions">
                       <button
@@ -1183,10 +1288,32 @@ export default function AdminDocuments() {
                         </div>
                       )}
                     </div>
+                    {remarkDetails && (
+                      <p className="ier-remark-note">{remarkDetails}</p>
+                    )}
                     {!ierEntry && missingRequirements.length > 0 && (
-                      <p className="ier-requirements-hint">
-                        Approved records required before creating an IER: {missingRequirements.join(", ")}
-                      </p>
+                      <div className="ier-requirements-hint">
+                        <span>Pending requirements:</span>
+                        <ul>
+                          {missingRequirements.map((item) => {
+                            const match = readinessItems.find((entry) => entry.key === item);
+                            return <li key={item}>{match ? match.label : item}</li>;
+                          })}
+                        </ul>
+                      </div>
+                    )}
+                    {ierEntry && selectedRecords.length > 0 && (
+                      <div className="ier-selected-records">
+                        <h5>Selected Records</h5>
+                        <div className="ier-selected-list">
+                          {selectedRecords.map((item) => (
+                            <div key={item.key} className="ier-selected-row">
+                              <span className="ier-selected-label">{item.label}</span>
+                              <span className="ier-selected-value">{item.value}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     )}
                   </div>
                   {(() => {

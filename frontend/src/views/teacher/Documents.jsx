@@ -210,12 +210,13 @@ export default function Documents() {
               const status = getStatus(item.docType);
               const feedback = getFeedback(item.docType);
               const label = item.label || item.docType;
+              const displayStatus = (status || "NOT SUBMITTED").toUpperCase();
 
               return (
                 <div key={`archived-${item.docType}`} className="archived-row">
                   <div className="archived-info">
                     <h4>{label}</h4>
-                    <p>Status: {status.toUpperCase()}</p>
+                    <p>Status: {displayStatus}</p>
                     {feedback && <p className="feedback">Admin Feedback: {feedback}</p>}
                   </div>
                   <div className="archived-link">

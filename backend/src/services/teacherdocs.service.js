@@ -60,7 +60,7 @@ exports.submitDocument = async (req, res) => {
 
     if (existing) {
       existing.driveLink = driveLink;
-      existing.status = "pending"; // reset status on update
+      existing.status = "Pending"; // reset status on update
       existing.adminFeedback = "";
       await existing.save();
 
@@ -79,7 +79,7 @@ exports.submitDocument = async (req, res) => {
       teacherId,
       docType,
       driveLink,
-      status: "pending",
+      status: "Pending",
       adminFeedback: "",
     });
 
@@ -106,7 +106,8 @@ exports.deleteTeacherDocument = async (req, res) => {
       return res.status(404).json({ message: "Document not found" });
     }
 
-    if (doc.status !== "rejected") {
+    const currentStatus = (doc.status || "").toLowerCase();
+    if (currentStatus !== "rejected") {
       return res.status(400).json({ message: "Only rejected documents can be deleted" });
     }
 
@@ -156,7 +157,7 @@ exports.approveDocument = async (req, res) => {
       return res.status(404).json({ message: "Document not found" });
     }
 
-    doc.status = "approved";
+    doc.status = "Approved";
     doc.adminFeedback = "";
     await doc.save();
 
@@ -183,7 +184,7 @@ exports.rejectDocument = async (req, res) => {
       return res.status(404).json({ message: "Document not found" });
     }
 
-    doc.status = "rejected";
+    doc.status = "Rejected";
     doc.adminFeedback = req.body.adminFeedback || "";
     await doc.save();
 

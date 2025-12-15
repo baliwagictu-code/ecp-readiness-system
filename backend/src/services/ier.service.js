@@ -155,7 +155,7 @@ function ensureApprovedRecord(record, label) {
   }
 }
 
-exports.createEntry = async (req, res) => {
+async function createIerEntry(payload, actor = {}, options = {}) {
   const {
     teacherId,
     gradeLevel,
@@ -167,31 +167,41 @@ exports.createEntry = async (req, res) => {
     trainingId,
     experienceId,
     eligibilityId
-  } = req.body || {};
+  } = payload || {};
 
   if (!teacherId) {
-    return res.status(400).json({ message: "teacherId is required" });
+    const error = new Error("teacherId is required");
+    error.status = 400;
+    throw error;
   }
 
-  const teacher = await User.findByPk(teacherId);
+  const teacher = await User.findByPk(teacherId, { transaction: options.transaction });
   if (!teacher) {
-    return res.status(404).json({ message: "Teacher not found" });
+    const error = new Error("Teacher not found");
+    error.status = 404;
+    throw error;
   }
 
-  const existing = await TeacherIER.findOne({ where: { teacherId } });
+  const existing = await TeacherIER.findOne({ where: { teacherId }, transaction: options.transaction });
   if (existing) {
-    return res.status(409).json({ message: "Teacher already has an IER entry" });
+    const error = new Error("Teacher already has an IER entry");
+    error.status = 409;
+    throw error;
   }
 
   const normalizedYear = Number(applicationYear) || new Date().getFullYear();
   const positionMeta = resolvePosition({ code: targetPositionCode, label: targetPosition });
   if (targetPositionCode && !positionMeta) {
-    return res.status(400).json({ message: "Invalid target position code" });
+    const error = new Error("Invalid target position code");
+    error.status = 400;
+    throw error;
   }
 
   const gradeMeta = resolveGradeLevel({ code: gradeLevelCode, label: gradeLevel });
   if (!gradeMeta) {
-    return res.status(400).json({ message: "Invalid grade level" });
+    const error = new Error("Invalid grade level");
+    error.status = 400;
+    throw error;
   }
 
   const storedTargetPosition = positionMeta
@@ -201,7 +211,8 @@ exports.createEntry = async (req, res) => {
       : null;
   const storedGradeLevel = gradeMeta.label;
 
-  const transaction = await sequelize.transaction();
+  const managedTransaction = !options.transaction;
+  const transaction = options.transaction || (await sequelize.transaction());
 
   try {
     const [education, training, experience, eligibility] = await Promise.all([
@@ -276,24 +287,39 @@ exports.createEntry = async (req, res) => {
       { transaction }
     );
 
-    await transaction.commit();
-
-    try {
-      await documentActionLogService.createLog({
-        teacherId,
-        actorId: req.user.id,
-        actorRole: req.user.role,
-        section: "ier",
-        action: "created",
-        details: `Added to IER with application code ${applicationCode}`
-      });
-    } catch (logError) {
-      console.error("IER create log error:", logError);
+    if (managedTransaction) {
+      await transaction.commit();
     }
 
+    if (!options.skipLog) {
+      try {
+        await documentActionLogService.createLog({
+          teacherId,
+          actorId: actor?.id || null,
+          actorRole: actor?.role || null,
+          section: "ier",
+          action: "created",
+          details: `Added to IER with application code ${applicationCode}`
+        });
+      } catch (logError) {
+        console.error("IER create log error:", logError);
+      }
+    }
+
+    return entry;
+  } catch (error) {
+    if (managedTransaction) {
+      await transaction.rollback();
+    }
+    throw error;
+  }
+}
+
+exports.createEntry = async (req, res) => {
+  try {
+    const entry = await createIerEntry(req.body || {}, req.user || {});
     return res.status(201).json(serializeIerEntry(entry));
   } catch (error) {
-    await transaction.rollback();
     console.error("IER create error:", error);
     return res.status(error.status || 500).json({ message: error.message || "Failed to create IER entry" });
   }
@@ -605,3 +631,5 @@ exports.getEntryForTeacher = async (req, res) => {
 
   return res.json(serializeIerEntry(entry));
 };
+
+module.exports.createIerEntry = createIerEntry;

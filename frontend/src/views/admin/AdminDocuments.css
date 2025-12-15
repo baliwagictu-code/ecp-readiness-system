@@ -165,6 +165,26 @@
   color: #1e293b;
 }
 
+.ier-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ier-meta-chip {
+  background: #e0ecff;
+  color: #1e3a8a;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ier-meta-chip.muted {
+  background: #e2e8f0;
+  color: #475569;
+}
+
 .ier-status-badge {
   padding: 8px 14px;
   border-radius: 999px;
@@ -192,7 +212,8 @@
   gap: 12px;
 }
 
-.ier-summary-grid > div {
+.ier-summary-grid > div,
+.ier-summary-item {
   background: white;
   border-radius: 10px;
   padding: 12px 14px;
@@ -200,6 +221,16 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.ier-summary-item.ready {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.ier-summary-item.missing {
+  border-color: #fecaca;
+  background: #fef2f2;
 }
 
 .ier-summary-label {
@@ -213,6 +244,34 @@
   font-size: 14px;
   font-weight: 700;
   color: #0f172a;
+}
+
+.ier-summary-extra {
+  font-size: 12px;
+  color: #475569;
+}
+
+.ier-readiness-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  width: fit-content;
+}
+
+.ier-readiness-pill.ready {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.ier-readiness-pill.missing {
+  background: #fee2e2;
+  color: #b91c1c;
 }
 
 .ier-summary-actions {
@@ -297,10 +356,72 @@
   color: #1e293b;
 }
 
+.ier-remark-note {
+  margin: 0;
+  font-size: 12px;
+  color: #334155;
+  background: #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
 .ier-requirements-hint {
   margin: 0;
   font-size: 13px;
   color: #b91c1c;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ier-requirements-hint ul {
+  margin: 6px 0 0 18px;
+  padding: 0;
+}
+
+.ier-requirements-hint li {
+  margin: 2px 0;
+  text-transform: capitalize;
+}
+
+.ier-selected-records {
+  border: 1px dashed #cbd5f5;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #fff;
+  display: grid;
+  gap: 10px;
+}
+
+.ier-selected-records h5 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+  text-transform: uppercase;
+}
+
+.ier-selected-list {
+  display: grid;
+  gap: 8px;
+}
+
+.ier-selected-row {
+  display: grid;
+  gap: 2px;
+}
+
+.ier-selected-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.ier-selected-value {
+  font-size: 13px;
+  color: #0f172a;
 }
 
 .doc-row {
