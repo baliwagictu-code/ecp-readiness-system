@@ -1,8 +1,7 @@
 import "./AdminApplications.css";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import {
-  listAnnouncementsAdmin,
   listApplications,
   markApplicationDecision
 } from "../../services/announcementsApi";
@@ -15,6 +14,22 @@ const ANNOUNCEMENT_STATUS_FILTERS = [
   { value: "archived", label: "Archived" },
   { value: "all", label: "All" }
 ];
+
+const APPLICATION_STATUS_FILTERS = [
+  { value: "all", label: "All statuses" },
+  { value: "submitted", label: "Submitted" },
+  { value: "accepted", label: "Accepted" },
+  { value: "rejected", label: "Rejected" }
+];
+
+const DEFAULT_PAGINATION = {
+  page: 1,
+  pageSize: 10,
+  total: 0,
+  totalPages: 1
+};
+
+const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 const APPLICATION_STATUS_ORDER = ["submitted", "accepted", "rejected"];
 
@@ -230,36 +245,69 @@ function formatEligibilityOption(record) {
 }
 
 export default function AdminApplications() {
-  const [announcements, setAnnouncements] = useState([]);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filters, setFilters] = useState({ status: "open", search: "" });
+  const [applicationStatus, setApplicationStatus] = useState("all");
+  const [page, setPage] = useState(DEFAULT_PAGINATION.page);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGINATION.pageSize);
+  const [paginationMeta, setPaginationMeta] = useState({ total: 0, totalPages: 1 });
+  const [announcementStats, setAnnouncementStats] = useState({});
+  const [statusTotals, setStatusTotals] = useState({ submitted: 0, accepted: 0, rejected: 0, total: 0 });
   const [modal, setModal] = useState(null);
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  const { status: announcementStatusFilter, search: searchFilter } = filters;
 
-  async function loadData() {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [announcementRes, applicationsRes] = await Promise.all([
-        listAnnouncementsAdmin(),
-        listApplications()
-      ]);
+      const params = {
+        page,
+        pageSize
+      };
 
-      const announcementList = Array.isArray(announcementRes.data) ? announcementRes.data : [];
-      const applicationList = Array.isArray(applicationsRes.data) ? applicationsRes.data : [];
+      if (applicationStatus !== "all") {
+        params.status = applicationStatus;
+      }
 
-      setAnnouncements(announcementList);
-      setApplications(applicationList);
+      if (announcementStatusFilter !== "all") {
+        params.announcementStatus = announcementStatusFilter;
+      }
+
+      const trimmedSearch = searchFilter.trim();
+      if (trimmedSearch) {
+        params.search = trimmedSearch;
+      }
+
+      const response = await listApplications(params);
+      const payload = response?.data || {};
+      const data = Array.isArray(payload.data) ? payload.data : [];
+      const meta = payload.meta || {};
+
+      setApplications(data);
+      setPaginationMeta({
+        total: meta.total ?? data.length,
+        totalPages: meta.totalPages ?? 1
+      });
+      if (meta.page && meta.page !== page) {
+        setPage(meta.page);
+      }
+      if (meta.pageSize && meta.pageSize !== pageSize) {
+        setPageSize(meta.pageSize);
+      }
+      setAnnouncementStats(meta.announcementStats || {});
+      setStatusTotals(meta.statusTotals || { submitted: 0, accepted: 0, rejected: 0, total: meta.total ?? data.length });
     } catch (error) {
       console.error("admin applications load", error);
       toast.error("Failed to load applications");
     } finally {
       setLoading(false);
     }
-  }
+  }, [applicationStatus, announcementStatusFilter, page, pageSize, searchFilter]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const applicationsByAnnouncement = useMemo(() => {
     const map = new Map();
@@ -281,51 +329,85 @@ export default function AdminApplications() {
     return map;
   }, [applications]);
 
-  const filteredAnnouncements = useMemo(() => {
-    const query = filters.search.trim().toLowerCase();
-    return announcements.filter((announcement) => {
-      if (filters.status !== "all" && announcement.status !== filters.status) {
-        return false;
+  const announcementCards = useMemo(() => {
+    const entries = [];
+    applicationsByAnnouncement.forEach((apps, announcementId) => {
+      if (!apps.length) {
+        return;
       }
-      if (!query) {
-        return true;
-      }
-      const haystack = [
-        announcement.title,
-        announcement.school,
-        announcement.description,
-        announcement.positionLabel,
-        announcement.positionCode,
-        announcement.gradeLevelCode
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(query);
-    });
-  }, [announcements, filters]);
-
-  const announcementCards = filteredAnnouncements.map((announcement) => {
-    const apps = applicationsByAnnouncement.get(announcement.id) || [];
-    const submitted = apps.filter((app) => app.status === "submitted").length;
-    const accepted = apps.filter((app) => app.status === "accepted").length;
-    const rejected = apps.filter((app) => app.status === "rejected").length;
-    return {
-      announcement,
-      applications: apps,
-      stats: {
+      const first = apps[0];
+      const announcement = first?.announcement || null;
+      const fallbackStats = {
         total: apps.length,
-        submitted,
-        accepted,
-        rejected
-      }
-    };
-  }).filter((entry) => entry.applications.length > 0);
+        submitted: apps.filter((app) => app.status === "submitted").length,
+        accepted: apps.filter((app) => app.status === "accepted").length,
+        rejected: apps.filter((app) => app.status === "rejected").length
+      };
+      const mergedStats = announcementStats[announcementId]
+        ? {
+            total: announcementStats[announcementId].total ?? fallbackStats.total,
+            submitted: announcementStats[announcementId].submitted ?? fallbackStats.submitted,
+            accepted: announcementStats[announcementId].accepted ?? fallbackStats.accepted,
+            rejected: announcementStats[announcementId].rejected ?? fallbackStats.rejected
+          }
+        : fallbackStats;
 
-  const emptyState = !loading && announcementCards.length === 0;
+      entries.push({
+        announcementId,
+        announcement,
+        applications: apps,
+        stats: mergedStats
+      });
+    });
+
+    const statusOrdering = { open: 0, closed: 1, archived: 2 };
+
+    entries.sort((a, b) => {
+      const statusA = statusOrdering[a.announcement?.status] ?? 99;
+      const statusB = statusOrdering[b.announcement?.status] ?? 99;
+      if (statusA !== statusB) {
+        return statusA - statusB;
+      }
+      const deadlineA = a.announcement?.deadline ? new Date(a.announcement.deadline).getTime() : Infinity;
+      const deadlineB = b.announcement?.deadline ? new Date(b.announcement.deadline).getTime() : Infinity;
+      if (deadlineA !== deadlineB) {
+        return deadlineA - deadlineB;
+      }
+      return (b.announcement?.id || 0) - (a.announcement?.id || 0);
+    });
+
+    return entries;
+  }, [announcementStats, applicationsByAnnouncement]);
+
+  const emptyState = !loading && paginationMeta.total === 0;
+
+  const startIndex = paginationMeta.total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endIndex = paginationMeta.total === 0 ? 0 : Math.min(startIndex + pageSize - 1, paginationMeta.total);
 
   function updateFilter(key, value) {
     setFilters((previous) => ({ ...previous, [key]: value }));
+    setPage(1);
+  }
+
+  function updateApplicationStatusFilter(value) {
+    setApplicationStatus(value);
+    setPage(1);
+  }
+
+  function changePage(newPage) {
+    if (newPage < 1 || newPage > paginationMeta.totalPages || newPage === page) {
+      return;
+    }
+    setPage(newPage);
+  }
+
+  function changePageSize(newSize) {
+    const size = Math.max(1, Number(newSize) || DEFAULT_PAGINATION.pageSize);
+    if (size === pageSize) {
+      return;
+    }
+    setPageSize(size);
+    setPage(1);
   }
 
   function closeModal() {
@@ -494,19 +576,54 @@ export default function AdminApplications() {
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
+        <select
+          className="filter-select"
+          value={applicationStatus}
+          onChange={(event) => updateApplicationStatusFilter(event.target.value)}
+        >
+          {APPLICATION_STATUS_FILTERS.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
+        <select
+          className="filter-select"
+          value={pageSize}
+          onChange={(event) => changePageSize(event.target.value)}
+        >
+          {PAGE_SIZE_OPTIONS.map((option) => (
+            <option key={option} value={option}>{option} per page</option>
+          ))}
+        </select>
       </div>
 
-      {loading && <p className="empty-state">Loading applications…</p>}
-      {emptyState && <p className="empty-state">No applications found for the selected filters.</p>}
+      <div className="applications-summary">
+        <span>
+          {loading
+            ? "Loading applications…"
+            : paginationMeta.total === 0
+              ? "No applications match the selected filters."
+              : `Showing ${startIndex}-${endIndex} of ${paginationMeta.total}`}
+        </span>
+        {paginationMeta.total > 0 && (
+          <div className="status-breakdown">
+            <span>Submitted: {statusTotals.submitted}</span>
+            <span>Accepted: {statusTotals.accepted}</span>
+            <span>Rejected: {statusTotals.rejected}</span>
+          </div>
+        )}
+      </div>
 
       <div className="applications-list">
-        {announcementCards.map(({ announcement, applications: appList, stats }) => (
-          <article key={announcement.id} className={`announcement-card status-${announcement.status}`}>
+        {announcementCards.map(({ announcementId, announcement, applications: appList, stats }) => (
+          <article
+            key={announcement?.id || announcementId}
+            className={`announcement-card status-${announcement?.status || "unknown"}`}
+          >
             <header className="announcement-card-header">
               <div>
-                <h2>{announcement.positionLabel || announcement.positionCode}</h2>
+                <h2>{announcement?.positionLabel || announcement?.positionCode || "Announcement"}</h2>
                 <p className="announcement-meta">
-                  Level: <strong>{announcement.gradeLevelCode}</strong> • School: <strong>{announcement.school || "--"}</strong>
+                  Level: <strong>{announcement?.gradeLevelCode || "--"}</strong> • School: <strong>{announcement?.school || "--"}</strong>
                 </p>
               </div>
               <div className="announcement-stats">
@@ -520,15 +637,17 @@ export default function AdminApplications() {
             <div className="announcement-details">
               <div>
                 <span className="detail-label">Deadline</span>
-                <span className="detail-value">{formatDate(announcement.deadline)}</span>
+                <span className="detail-value">{formatDate(announcement?.deadline)}</span>
               </div>
               <div>
                 <span className="detail-label">Vacancies</span>
-                <span className="detail-value">{announcement.vacancies != null ? announcement.vacancies : "--"}</span>
+                <span className="detail-value">{announcement?.vacancies != null ? announcement.vacancies : "--"}</span>
               </div>
               <div>
                 <span className="detail-label">Status</span>
-                <span className={`status-chip ${announcement.status}`}>{announcement.status?.toUpperCase()}</span>
+                <span className={`status-chip ${announcement?.status || "unknown"}`}>
+                  {(announcement?.status || "unknown").toUpperCase()}
+                </span>
               </div>
             </div>
 
@@ -567,6 +686,28 @@ export default function AdminApplications() {
           </article>
         ))}
       </div>
+
+      {!emptyState && (
+        <div className="pagination-bar">
+          <button
+            type="button"
+            className="pagination-btn"
+            onClick={() => changePage(page - 1)}
+            disabled={page <= 1 || loading}
+          >
+            Previous
+          </button>
+          <span className="pagination-info">Page {page} of {paginationMeta.totalPages}</span>
+          <button
+            type="button"
+            className="pagination-btn"
+            onClick={() => changePage(page + 1)}
+            disabled={page >= paginationMeta.totalPages || loading}
+          >
+            Next
+          </button>
+        </div>
+      )}
 
       {modal && (
         <div className="application-modal-backdrop" onClick={closeModal}>

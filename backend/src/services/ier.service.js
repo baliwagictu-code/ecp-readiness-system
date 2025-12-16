@@ -22,6 +22,53 @@ const {
 
 const REMARK_STATUSES = ["pending", "qualified", "disqualified"];
 
+const IER_ENTRY_INCLUDE = [
+  {
+    model: User,
+    as: "teacher",
+    attributes: ["id", "email", "roleId"]
+  },
+  {
+    model: TeacherEducation,
+    as: "selectedEducation",
+    attributes: ["id", "level", "degreeTitle", "school", "yearGraduated"]
+  },
+  {
+    model: TeacherTraining,
+    as: "selectedTraining",
+    attributes: ["id", "title", "provider", "hours", "startDate", "endDate"]
+  },
+  {
+    model: TeacherExperience,
+    as: "selectedExperience",
+    attributes: [
+      "id",
+      "employerName",
+      "positionTitle",
+      "experienceType",
+      "startDate",
+      "endDate",
+      "isCurrent"
+    ]
+  },
+  {
+    model: TeacherEligibility,
+    as: "selectedEligibility",
+    attributes: [
+      "id",
+      "eligibilityType",
+      "prcLicenseNumber",
+      "examinationDate",
+      "rating"
+    ]
+  },
+  {
+    model: User,
+    as: "remarkAuthor",
+    attributes: ["id", "email", "roleId"]
+  }
+];
+
 function serializeExperience(record) {
   if (!record) return record;
   if (typeof record.toJSON === "function") {
@@ -98,6 +145,17 @@ async function fetchLatestPerformance(teacherId) {
   );
 
   return recentResult.rows[0] || null;
+}
+
+async function findTeacherIerEntry(teacherId) {
+  if (!teacherId) {
+    return null;
+  }
+
+  return TeacherIER.findOne({
+    where: { teacherId },
+    include: IER_ENTRY_INCLUDE
+  });
 }
 
 function buildApplicationCode({ gradeLevel, targetPosition, applicationYear, sequenceNumber }) {
@@ -473,34 +531,7 @@ exports.getEntry = async (req, res) => {
   const { id } = req.params;
 
   const entry = await TeacherIER.findByPk(id, {
-    include: [
-      {
-        model: User,
-        as: "teacher",
-        attributes: ["id", "email", "roleId"]
-      },
-      {
-        model: TeacherEducation,
-        as: "selectedEducation"
-      },
-      {
-        model: TeacherTraining,
-        as: "selectedTraining"
-      },
-      {
-        model: TeacherExperience,
-        as: "selectedExperience"
-      },
-      {
-        model: TeacherEligibility,
-        as: "selectedEligibility"
-      },
-      {
-        model: User,
-        as: "remarkAuthor",
-        attributes: ["id", "email", "roleId"]
-      }
-    ]
+    include: IER_ENTRY_INCLUDE
   });
 
   if (!entry) {
@@ -612,21 +643,30 @@ exports.setRemark = async (req, res) => {
 };
 
 exports.getEntryForTeacher = async (req, res) => {
-  const { teacherId } = req.params;
+  const teacherId = Number(req.params.teacherId);
 
-  const entry = await TeacherIER.findOne({
-    where: { teacherId },
-    include: [
-      {
-        model: User,
-        as: "teacher",
-        attributes: ["id", "email", "roleId"]
-      }
-    ]
-  });
+  if (Number.isNaN(teacherId) || teacherId <= 0) {
+    return res.status(400).json({ message: "Invalid teacher identifier" });
+  }
+
+  const entry = await findTeacherIerEntry(teacherId);
 
   if (!entry) {
     return res.json(null);
+  }
+
+  return res.json(serializeIerEntry(entry));
+};
+
+exports.getEntryForSelf = async (req, res) => {
+  const entry = await findTeacherIerEntry(req.user.id);
+
+  if (!entry) {
+    return res.json(null);
+  }
+
+  if (req.user.role !== "teacher" && entry.teacherId !== req.user.id) {
+    return res.status(403).json({ message: "Forbidden" });
   }
 
   return res.json(serializeIerEntry(entry));

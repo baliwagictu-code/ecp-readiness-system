@@ -39,6 +39,19 @@ exports.listLogsForTeacher = async (req, res) => {
   }
 };
 
+exports.listLogsForSelf = async (req, res) => {
+  try {
+    const logs = await service.listLogsForTeacher({
+      teacherId: req.user.id,
+      section: req.query.section
+    });
+
+    return res.json(logs);
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
 exports.createLog = async (req, res) => {
   try {
     const teacherId = Number(req.body.teacherId);

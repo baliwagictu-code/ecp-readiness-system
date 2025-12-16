@@ -385,25 +385,156 @@ async function listAnnouncements({ filters = {}, teacherId = null, includeClosed
   return sorted;
 }
 
-async function listApplications({ announcementId }) {
-  const where = announcementId ? { announcementId } : {};
-  const applications = await AnnouncementApplication.findAll({
+async function listApplications({
+  announcementId,
+  status,
+  announcementStatus,
+  search,
+  page,
+  pageSize
+}) {
+  const where = {};
+  const announcementWhere = {};
+
+  if (announcementId) {
+    where.announcementId = announcementId;
+  }
+
+  if (status && status !== "all") {
+    where.status = status;
+  }
+
+  if (announcementStatus && announcementStatus !== "all") {
+    announcementWhere.status = announcementStatus;
+  }
+
+  const sanitizedPageSize = Math.max(1, Math.min(Number(pageSize) || 20, 100));
+  const sanitizedPage = Math.max(Number(page) || 1, 1);
+  const offset = (sanitizedPage - 1) * sanitizedPageSize;
+
+  if (search && search.trim()) {
+    const query = `%${search.trim()}%`;
+    where[Op.or] = [
+      { applicationCode: { [Op.iLike]: query } },
+      { "$teacher.email$": { [Op.iLike]: query } },
+      { "$announcement.title$": { [Op.iLike]: query } },
+      { "$announcement.school$": { [Op.iLike]: query } },
+      { "$announcement.positionCode$": { [Op.iLike]: query } },
+      { "$announcement.positionLabel$": { [Op.iLike]: query } }
+    ];
+  }
+
+  const announcementInclude = {
+    model: TeacherAnnouncement,
+    as: "announcement",
+    required: true
+  };
+
+  if (Object.keys(announcementWhere).length > 0) {
+    announcementInclude.where = announcementWhere;
+  }
+
+  const include = [
+    announcementInclude,
+    {
+      model: User,
+      as: "teacher",
+      attributes: ["id", "email", "roleId"],
+      required: false
+    }
+  ];
+
+  const queryResult = await AnnouncementApplication.findAndCountAll({
     where,
-    include: [
-      {
-        model: TeacherAnnouncement,
-        as: "announcement"
-      },
-      {
-        model: User,
-        as: "teacher",
-        attributes: ["id", "email", "roleId"]
-      }
-    ],
-    order: [["submittedAt", "ASC"]]
+    include,
+    order: [["submittedAt", "ASC"]],
+    limit: sanitizedPageSize,
+    offset,
+    distinct: true
   });
 
-  return applications.map(serializeApplication);
+  let rows = queryResult.rows;
+  const count = queryResult.count;
+
+  const statsInclude = [
+    {
+      model: TeacherAnnouncement,
+      as: "announcement",
+      attributes: [],
+      required: true
+    },
+    {
+      model: User,
+      as: "teacher",
+      attributes: [],
+      required: false
+    }
+  ];
+
+  if (Object.keys(announcementWhere).length > 0) {
+    statsInclude[0].where = announcementWhere;
+  }
+
+  const statsRaw = await AnnouncementApplication.findAll({
+    attributes: [
+      [col("AnnouncementApplication.announcement_id"), "announcementId"],
+      [col("AnnouncementApplication.status"), "status"],
+      [fn("COUNT", literal("*")), "count"]
+    ],
+    where,
+    include: statsInclude,
+    group: ["AnnouncementApplication.announcement_id", "AnnouncementApplication.status"],
+    raw: true
+  });
+
+  const announcementStats = {};
+  const statusTotals = { submitted: 0, accepted: 0, rejected: 0, total: 0 };
+
+  statsRaw.forEach((entry) => {
+    const id = entry.announcementId;
+    const countValue = Number(entry.count) || 0;
+    if (!announcementStats[id]) {
+      announcementStats[id] = { total: 0, submitted: 0, accepted: 0, rejected: 0 };
+    }
+    announcementStats[id].total += countValue;
+    statusTotals.total += countValue;
+    if (entry.status === "submitted") {
+      announcementStats[id].submitted += countValue;
+      statusTotals.submitted += countValue;
+    } else if (entry.status === "accepted") {
+      announcementStats[id].accepted += countValue;
+      statusTotals.accepted += countValue;
+    } else if (entry.status === "rejected") {
+      announcementStats[id].rejected += countValue;
+      statusTotals.rejected += countValue;
+    }
+  });
+
+  const totalPages = Math.max(1, Math.ceil(count / sanitizedPageSize));
+  const effectivePage = count === 0 ? 1 : Math.min(sanitizedPage, totalPages);
+
+  if (effectivePage !== sanitizedPage && count > 0) {
+    const adjustedOffset = (effectivePage - 1) * sanitizedPageSize;
+    rows = await AnnouncementApplication.findAll({
+      where,
+      include,
+      order: [["submittedAt", "ASC"]],
+      limit: sanitizedPageSize,
+      offset: adjustedOffset
+    });
+  }
+
+  return {
+    data: rows.map(serializeApplication),
+    meta: {
+      total: count,
+      page: effectivePage,
+      pageSize: sanitizedPageSize,
+      totalPages,
+      statusTotals,
+      announcementStats
+    }
+  };
 }
 
 async function applyToAnnouncement({ announcementId, teacherId }) {

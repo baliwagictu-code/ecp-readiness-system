@@ -92,8 +92,16 @@ exports.apply = async (req, res) => {
 exports.listApplications = async (req, res) => {
   try {
     const announcementId = req.params?.id || req.query?.announcementId;
-    const applications = await listApplications({ announcementId });
-    return res.json(applications);
+    const { page, pageSize, status, search, announcementStatus } = req.query || {};
+    const result = await listApplications({
+      announcementId,
+      status,
+      announcementStatus,
+      search,
+      page,
+      pageSize
+    });
+    return res.json(result);
   } catch (error) {
     console.error("list applications", error);
     return res.status(500).json({ message: "Failed to load applications" });

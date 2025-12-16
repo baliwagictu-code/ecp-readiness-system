@@ -28,42 +28,42 @@ export default function AdminSidebar({ collapsed, setCollapsed }) {
 
       <ul className="menu-list">
 
-        <li className={location.pathname === "/admin/dashboard" ? "active" : ""}>
+        <li title="Dashboard" className={location.pathname === "/admin/dashboard" ? "active" : ""}>
           <Link to="/admin/dashboard" className="menu-link">
             <FiHome className="icon" />
             {!collapsed && <span className="label">Dashboard</span>}
           </Link>
         </li>
 
-        <li className={location.pathname === "/admin/teachers" ? "active" : ""}>
+        <li title="Teachers" className={location.pathname === "/admin/teachers" ? "active" : ""}>
           <Link to="/admin/teachers" className="menu-link">
             <FiUsers className="icon" />
             {!collapsed && <span className="label">Teachers</span>}
           </Link>
         </li>
 
-        <li className={location.pathname === "/admin/documents" ? "active" : ""}>
+        <li title="Documents" className={location.pathname === "/admin/documents" ? "active" : ""}>
           <Link to="/admin/documents" className="menu-link">
             <FiFolder className="icon" />
             {!collapsed && <span className="label">Documents</span>}
           </Link>
         </li>
 
-        <li className={location.pathname === "/admin/applications" ? "active" : ""}>
+        <li title="Applications" className={location.pathname === "/admin/applications" ? "active" : ""}>
           <Link to="/admin/applications" className="menu-link">
             <FiCheckSquare className="icon" />
             {!collapsed && <span className="label">Applications</span>}
           </Link>
         </li>
 
-        <li className={location.pathname === "/admin/announcements" ? "active" : ""}>
+        <li title="Announcements" className={location.pathname === "/admin/announcements" ? "active" : ""}>
           <Link to="/admin/announcements" className="menu-link">
             <FiBell className="icon" />
             {!collapsed && <span className="label">Announcements</span>}
           </Link>
         </li>
 
-        <li className={location.pathname === "/admin/ier" ? "active" : ""}>
+        <li title="IER" className={location.pathname === "/admin/ier" ? "active" : ""}>
           <Link to="/admin/ier" className="menu-link">
             <FiFileText className="icon" />
             {!collapsed && <span className="label">IER</span>}

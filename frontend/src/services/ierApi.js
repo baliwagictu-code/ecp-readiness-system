@@ -22,6 +22,7 @@ export const IER_REMARK_STATUSES = ["pending", "qualified", "disqualified"];
 export const listIER = (params = {}) => api.get("/ier", { params });
 export const getIER = (id) => api.get(`/ier/${id}`);
 export const getIERForTeacher = (teacherId) => api.get(`/ier/teacher/${teacherId}`);
+export const getMyIER = () => api.get("/ier/me");
 export const createIER = (payload) => api.post("/ier", payload);
 export const deleteIER = (id) => api.delete(`/ier/${id}`);
 export const setIERRemark = (id, payload) => api.patch(`/ier/${id}/remark`, payload);

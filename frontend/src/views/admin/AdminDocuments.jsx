@@ -1079,8 +1079,12 @@ export default function AdminDocuments() {
             .map(([key]) => key);
           const canCreateIER = !ierEntry && missingRequirements.length === 0;
           const remarkBadge = ierEntry ? ierEntry.remarkStatus : null;
-          const trainingHoursSelected = ierEntry?.trainingHoursTotal ?? trainingHoursTotal;
-          const experienceYearsSelected = ierEntry?.experienceYearsTotal ?? experienceYearsTotal;
+          const trainingHoursSelectedRaw = ierEntry?.trainingHoursTotal ?? trainingHoursTotal;
+          const parsedTrainingHours = Number(trainingHoursSelectedRaw);
+          const trainingHoursSelected = Number.isFinite(parsedTrainingHours) ? parsedTrainingHours : trainingHoursTotal;
+          const experienceYearsSelectedRaw = ierEntry?.experienceYearsTotal ?? experienceYearsTotal;
+          const parsedExperienceYears = Number(experienceYearsSelectedRaw);
+          const experienceYearsSelected = Number.isFinite(parsedExperienceYears) ? parsedExperienceYears : experienceYearsTotal;
           const latestApprovedIpcrf = ipcrfList.find((record) => (record.status || "").toLowerCase() === "approved");
           const performanceStatus = ierEntry?.performanceStatus || derivePerformanceStatus(latestApprovedIpcrf?.rating);
           const performanceRating = latestApprovedIpcrf?.rating != null ? formatRating(latestApprovedIpcrf.rating) : null;
