@@ -34,8 +34,10 @@ import {
   listIER,
   setIERRemark
 } from "../../services/ierApi";
+import { listTeachers as listTeachersApi } from "../../services/adminTeacherApi";
 import { POSITION_TITLE_OPTIONS } from "../../constants/positionTitles";
 import { GRADE_LEVEL_OPTIONS, getGradeLevelLabel } from "../../constants/gradeLevels";
+import { getPositionLabel } from "../../constants/positionTitles";
 
 const SECTION_FILTERS = [
   { key: "education", label: "Education" },
@@ -177,6 +179,11 @@ function formatSelectedEligibility(record) {
   const examLabel = examDate && !Number.isNaN(examDate.getTime()) ? examDate.getFullYear() : null;
   const rating = record.rating != null ? ` • Rating ${record.rating}` : "";
   return `${type}${examLabel ? ` (${examLabel})` : ""}${rating}`.trim();
+}
+
+function teacherDisplay(teacher) {
+  if (!teacher) return "Teacher";
+  return teacher.name || teacher.email || `Teacher ${teacher.teacherId || ""}`;
 }
 
 const ELIGIBILITY_PRIORITY = {
@@ -328,7 +335,8 @@ export default function AdminDocuments() {
         achievementRes,
         assignmentRes,
         assessorsRes,
-        ierRes
+        ierRes,
+        teacherDirectoryRes
       ] = await Promise.all([
         adminListEducation(),
         adminListEligibility(),
@@ -338,7 +346,8 @@ export default function AdminDocuments() {
         adminListAchievements({ status: "Pending,Returned,Rejected,Approved" }),
         listDocumentAssignments(),
         axios.get("/api/admin/assessors", headers),
-        listIER({ view: "summary" })
+        listIER({ view: "summary" }),
+        listTeachersApi()
       ]);
 
       const educationRecords = Array.isArray(educationRes.data) ? educationRes.data : [];
@@ -350,6 +359,12 @@ export default function AdminDocuments() {
       const assignments = Array.isArray(assignmentRes.data) ? assignmentRes.data : [];
       const assessorList = Array.isArray(assessorsRes.data) ? [...assessorsRes.data] : [];
       const ierData = Array.isArray(ierRes.data) ? ierRes.data : [];
+      const teacherDirectory = Array.isArray(teacherDirectoryRes.data)
+        ? teacherDirectoryRes.data.reduce((acc, t) => {
+            acc[t.id] = t;
+            return acc;
+          }, {})
+        : {};
       assessorList.sort((a, b) => {
         const emailA = (a.email || "").toLowerCase();
         const emailB = (b.email || "").toLowerCase();
@@ -369,10 +384,18 @@ export default function AdminDocuments() {
 
       const ensureTeacher = (teacherId, email) => {
         if (!teacherId) return;
+        const meta = teacherDirectory[teacherId] || {};
+        const fullName = [meta.firstName, meta.middleName, meta.lastName].filter(Boolean).join(" ") || meta.name || "";
+        const positionLabel = getPositionLabel(meta.positionCode) || meta.position || "";
         if (!grouped[teacherId]) {
           grouped[teacherId] = {
             teacherId,
-            email: email || "",
+            email: email || meta.email || "",
+            name: fullName,
+            position: positionLabel,
+            positionCode: meta.positionCode || null,
+            school: meta.school || "",
+            employeeId: meta.employeeId || "",
             education: [],
             eligibility: [],
             training: [],
@@ -380,8 +403,12 @@ export default function AdminDocuments() {
             ipcrf: [],
             achievements: []
           };
-        } else if (email && !grouped[teacherId].email) {
-          grouped[teacherId].email = email;
+        } else {
+          if (email && !grouped[teacherId].email) grouped[teacherId].email = email;
+          if (fullName && !grouped[teacherId].name) grouped[teacherId].name = fullName;
+          if (positionLabel && !grouped[teacherId].position) grouped[teacherId].position = positionLabel;
+          if (!grouped[teacherId].school && meta.school) grouped[teacherId].school = meta.school;
+          if (!grouped[teacherId].employeeId && meta.employeeId) grouped[teacherId].employeeId = meta.employeeId;
         }
       };
 
@@ -481,8 +508,8 @@ export default function AdminDocuments() {
       });
 
       teacherList.sort((a, b) => {
-        const labelA = (a.email || `Teacher ${a.teacherId}`).toLowerCase();
-        const labelB = (b.email || `Teacher ${b.teacherId}`).toLowerCase();
+        const labelA = (a.name || a.email || `Teacher ${a.teacherId}`).toLowerCase();
+        const labelB = (b.name || b.email || `Teacher ${b.teacherId}`).toLowerCase();
         if (labelA === labelB) {
           return (a.teacherId || 0) - (b.teacherId || 0);
         }
@@ -964,9 +991,10 @@ export default function AdminDocuments() {
   const filteredTeachers = useMemo(() => {
     const query = search.trim().toLowerCase();
     return teachers.filter((teacher) => {
+      const name = (teacher.name || "").toLowerCase();
       const email = (teacher.email || "").toLowerCase();
       const assessorEmail = (teacher.assignment?.assessor?.email || "").toLowerCase();
-      if (query && !email.includes(query) && !assessorEmail.includes(query)) {
+      if (query && !name.includes(query) && !email.includes(query) && !assessorEmail.includes(query)) {
         return false;
       }
 
@@ -997,7 +1025,7 @@ export default function AdminDocuments() {
         <input
           type="text"
           className="search-input"
-          placeholder="Search by email..."
+          placeholder="Search by name..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
@@ -1049,7 +1077,7 @@ export default function AdminDocuments() {
 
         {!loading && filteredTeachers.map((teacher) => {
           const status = getStatus(teacher);
-          const teacherLabel = teacher.email || `Teacher ${teacher.teacherId}`;
+          const teacherLabel = teacherDisplay(teacher);
           const educationList = teacher.education || [];
           const eligibilityList = teacher.eligibility || [];
           const trainingList = teacher.training || [];
@@ -1157,7 +1185,7 @@ export default function AdminDocuments() {
               <div className="teacher-header" onClick={() => toggleExpand(teacher.teacherId)}>
                 <div className="teacher-header-info">
                   <h3>{teacherLabel}</h3>
-                  <p className="teacher-id">Teacher ID: {teacher.teacherId}</p>
+                  <p className="teacher-id">Employee ID: {teacher.employeeId || teacher.teacherId || "--"}</p>
                   <div className="assignment-chip-row">
                     <span className={`assignment-tag ${assignmentState}`}>{assignmentLabel}</span>
                   </div>
@@ -1731,7 +1759,7 @@ export default function AdminDocuments() {
             </div>
             <div className="modal-body">
               <p className="modal-description">
-                Teacher: <strong>{metricsModal.teacher.email || `Teacher ${metricsModal.teacher.teacherId}`}</strong>
+                Teacher: <strong>{teacherDisplay(metricsModal.teacher)}</strong>
               </p>
               <p className="modal-description">School Year: <strong>{metricsModal.record.year}</strong></p>
               <div className="metrics-group-wrapper">
@@ -1793,7 +1821,7 @@ export default function AdminDocuments() {
             </div>
             <div className="modal-body">
               <p className="modal-description">
-                Teacher: <strong>{ierModal.teacher.email || `Teacher ${ierModal.teacher.teacherId}`}</strong>
+                Teacher: <strong>{teacherDisplay(ierModal.teacher)}</strong>
               </p>
 
               <div className="ier-modal-grid">
@@ -1964,7 +1992,7 @@ export default function AdminDocuments() {
             </div>
             <div className="modal-body">
               <p className="modal-description">
-                Teacher: <strong>{assignmentModal.teacher.email || `Teacher ${assignmentModal.teacher.teacherId}`}</strong>
+                Teacher: <strong>{teacherDisplay(assignmentModal.teacher)}</strong>
               </p>
               <label className="modal-label" htmlFor="assessor-select">
                 Assessor
@@ -2039,7 +2067,7 @@ export default function AdminDocuments() {
             </div>
             <div className="modal-body">
               <p className="modal-description">
-                Teacher: <strong>{logsModal.teacher.email || `Teacher ${logsModal.teacher.teacherId}`}</strong>
+                Teacher: <strong>{teacherDisplay(logsModal.teacher)}</strong>
               </p>
               {logsModal.loading ? (
                 <p className="modal-empty">Loading...</p>
