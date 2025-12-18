@@ -2,6 +2,7 @@ import "./TeacherDetails.css";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getTeacherOverview } from "../../services/adminTeacherApi";
+import { EvidenceLinkButton, useEvidenceViewer } from "../../components/EvidenceViewer";
 
 function formatDate(value) {
   if (!value) return "--";
@@ -15,15 +16,6 @@ function StatusPill({ status }) {
   return <span className={`status-pill ${normalized || "pending"}`}>{status || "Pending"}</span>;
 }
 
-function EvidenceLink({ href }) {
-  if (!href) return <span className="muted">--</span>;
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="link-btn">
-      View
-    </a>
-  );
-}
-
 function EmptyState({ message }) {
   return <p className="empty-state">{message}</p>;
 }
@@ -34,6 +26,7 @@ export default function TeacherDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [data, setData] = useState(null);
+  const evidence = useEvidenceViewer();
 
   useEffect(() => {
     async function loadData() {
@@ -113,7 +106,7 @@ export default function TeacherDetails() {
           </div>
           <div className="td-panel">
             <div className="td-table-wrapper">
-              <EmploymentSection items={data.employment || []} />
+              <EmploymentSection items={data.employment || []} onOpenEvidence={evidence.openEvidence} />
             </div>
           </div>
         </section>
@@ -123,7 +116,7 @@ export default function TeacherDetails() {
           </div>
           <div className="td-panel">
             <div className="td-table-wrapper">
-              <EducationSection items={data.education || []} />
+              <EducationSection items={data.education || []} onOpenEvidence={evidence.openEvidence} />
             </div>
           </div>
         </section>
@@ -133,7 +126,7 @@ export default function TeacherDetails() {
           </div>
           <div className="td-panel">
             <div className="td-table-wrapper">
-              <EligibilitySection items={data.eligibility || []} />
+              <EligibilitySection items={data.eligibility || []} onOpenEvidence={evidence.openEvidence} />
             </div>
           </div>
         </section>
@@ -143,7 +136,7 @@ export default function TeacherDetails() {
           </div>
           <div className="td-panel">
             <div className="td-table-wrapper">
-              <TrainingSection items={data.training || []} />
+              <TrainingSection items={data.training || []} onOpenEvidence={evidence.openEvidence} />
             </div>
           </div>
         </section>
@@ -153,7 +146,7 @@ export default function TeacherDetails() {
           </div>
           <div className="td-panel">
             <div className="td-table-wrapper">
-              <ExperienceSection items={data.experience || []} />
+              <ExperienceSection items={data.experience || []} onOpenEvidence={evidence.openEvidence} />
             </div>
           </div>
         </section>
@@ -163,7 +156,7 @@ export default function TeacherDetails() {
           </div>
           <div className="td-panel">
             <div className="td-table-wrapper">
-              <PerformanceSection items={data.performance || []} />
+              <PerformanceSection items={data.performance || []} onOpenEvidence={evidence.openEvidence} />
             </div>
           </div>
         </section>
@@ -173,7 +166,7 @@ export default function TeacherDetails() {
           </div>
           <div className="td-panel">
             <div className="td-table-wrapper">
-              <AchievementsSection items={data.achievements || []} />
+              <AchievementsSection items={data.achievements || []} onOpenEvidence={evidence.openEvidence} />
             </div>
           </div>
         </section>
@@ -196,6 +189,8 @@ export default function TeacherDetails() {
           </div>
         </section>
       </div>
+
+      {evidence.modal}
     </div>
   );
 }
@@ -220,7 +215,7 @@ function ProfileSection({ profile }) {
   );
 }
 
-function EmploymentSection({ items }) {
+function EmploymentSection({ items, onOpenEvidence }) {
   if (!items.length) return <EmptyState message="No employment records yet." />;
 
   return (
@@ -244,7 +239,7 @@ function EmploymentSection({ items }) {
               <td>{item.positionTitle}</td>
               <td>{formatDate(item.startDate)}</td>
               <td>{item.isCurrent ? "Present" : formatDate(item.endDate)}</td>
-              <td><EvidenceLink href={item.evidenceLink} /></td>
+              <td><EvidenceLinkButton href={item.evidenceLink} onOpen={onOpenEvidence} /></td>
               <td><StatusPill status={item.status} /></td>
             </tr>
           ))}
@@ -254,7 +249,7 @@ function EmploymentSection({ items }) {
   );
 }
 
-function EducationSection({ items }) {
+function EducationSection({ items, onOpenEvidence }) {
   if (!items.length) return <EmptyState message="No education records yet." />;
 
   return (
@@ -282,7 +277,7 @@ function EducationSection({ items }) {
                   ? `Completed ${item.yearGraduated || ""}`
                   : `${item.unitsEarned || 0} unit(s)`}
               </td>
-              <td><EvidenceLink href={item.evidenceLink} /></td>
+              <td><EvidenceLinkButton href={item.evidenceLink} onOpen={onOpenEvidence} /></td>
               <td><StatusPill status={item.status} /></td>
             </tr>
           ))}
@@ -292,7 +287,7 @@ function EducationSection({ items }) {
   );
 }
 
-function EligibilitySection({ items }) {
+function EligibilitySection({ items, onOpenEvidence }) {
   if (!items.length) return <EmptyState message="No eligibility records yet." />;
 
   return (
@@ -316,7 +311,7 @@ function EligibilitySection({ items }) {
               <td>{item.prcLicenseNumber || "--"}</td>
               <td>{formatDate(item.examinationDate)}</td>
               <td>{item.rating || "--"}</td>
-              <td><EvidenceLink href={item.evidenceLink} /></td>
+              <td><EvidenceLinkButton href={item.evidenceLink} onOpen={onOpenEvidence} /></td>
               <td><StatusPill status={item.status} /></td>
             </tr>
           ))}
@@ -326,7 +321,7 @@ function EligibilitySection({ items }) {
   );
 }
 
-function TrainingSection({ items }) {
+function TrainingSection({ items, onOpenEvidence }) {
   if (!items.length) return <EmptyState message="No training records yet." />;
 
   return (
@@ -355,7 +350,7 @@ function TrainingSection({ items }) {
               <td>{[item.trainingType, item.level, item.modality].filter(Boolean).join(" • ") || "--"}</td>
               <td>{`${formatDate(item.startDate)} - ${formatDate(item.endDate)}`}</td>
               <td>{item.hours ?? "--"}</td>
-              <td><EvidenceLink href={item.evidenceLink} /></td>
+              <td><EvidenceLinkButton href={item.evidenceLink} onOpen={onOpenEvidence} /></td>
               <td><StatusPill status={item.status} /></td>
             </tr>
           ))}
@@ -365,7 +360,7 @@ function TrainingSection({ items }) {
   );
 }
 
-function ExperienceSection({ items }) {
+function ExperienceSection({ items, onOpenEvidence }) {
   if (!items.length) return <EmptyState message="No experience records yet." />;
 
   return (
@@ -391,7 +386,7 @@ function ExperienceSection({ items }) {
               <td>{item.experienceType}</td>
               <td>{formatDate(item.startDate)}</td>
               <td>{item.isCurrent ? "Present" : formatDate(item.endDate)}</td>
-              <td><EvidenceLink href={item.evidenceLink} /></td>
+              <td><EvidenceLinkButton href={item.evidenceLink} onOpen={onOpenEvidence} /></td>
               <td><StatusPill status={item.status} /></td>
             </tr>
           ))}
@@ -401,7 +396,7 @@ function ExperienceSection({ items }) {
   );
 }
 
-function PerformanceSection({ items }) {
+function PerformanceSection({ items, onOpenEvidence }) {
   if (!items.length) return <EmptyState message="No performance records yet." />;
 
   return (
@@ -422,7 +417,7 @@ function PerformanceSection({ items }) {
               <td>{item.year}</td>
               <td>{item.rating ?? "--"}</td>
               <td><StatusPill status={item.status} /></td>
-              <td><EvidenceLink href={item.evidenceLink || item.file_path} /></td>
+              <td><EvidenceLinkButton href={item.evidenceLink || item.file_path} onOpen={onOpenEvidence} /></td>
             </tr>
           ))}
         </tbody>
@@ -431,7 +426,7 @@ function PerformanceSection({ items }) {
   );
 }
 
-function AchievementsSection({ items }) {
+function AchievementsSection({ items, onOpenEvidence }) {
   if (!items.length) return <EmptyState message="No achievements submitted." />;
 
   return (
@@ -455,7 +450,7 @@ function AchievementsSection({ items }) {
               <td>{item.title}</td>
               <td>{item.year}</td>
               <td>{item.level || "--"}</td>
-              <td><EvidenceLink href={item.evidenceLink} /></td>
+              <td><EvidenceLinkButton href={item.evidenceLink} onOpen={onOpenEvidence} /></td>
               <td><StatusPill status={item.status} /></td>
             </tr>
           ))}
@@ -464,6 +459,7 @@ function AchievementsSection({ items }) {
     </div>
   );
 }
+
 
 function ReadinessSection({ readiness }) {
   if (!readiness) {

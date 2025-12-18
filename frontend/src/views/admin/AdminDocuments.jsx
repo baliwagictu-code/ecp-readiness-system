@@ -2,6 +2,7 @@ import "./AdminDocuments.css";
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   API_ROOT,
   adminListAchievements,
@@ -317,6 +318,7 @@ export default function AdminDocuments() {
   const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
   const [metricsModal, setMetricsModal] = useState(null);
   const [metricsSubmitting, setMetricsSubmitting] = useState(false);
+  const evidence = useEvidenceViewer();
 
   useEffect(() => {
     loadDocuments();
@@ -1386,7 +1388,7 @@ export default function AdminDocuments() {
                                   <div className="doc-actions">
                                     <button
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
@@ -1442,7 +1444,7 @@ export default function AdminDocuments() {
                                   <div className="doc-actions">
                                     <button
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
@@ -1498,7 +1500,7 @@ export default function AdminDocuments() {
                                   <div className="doc-actions">
                                     <button
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
@@ -1556,7 +1558,7 @@ export default function AdminDocuments() {
                                   <div className="doc-actions">
                                     <button
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
@@ -1624,7 +1626,7 @@ export default function AdminDocuments() {
                                       className="doc-btn view-btn"
                                       onClick={() => {
                                         if (evidenceHref) {
-                                          window.open(evidenceHref, "_blank", "noopener");
+                                          evidence.openEvidence(evidenceHref);
                                         } else {
                                           toast.info("No evidence link provided.");
                                         }
@@ -1690,7 +1692,7 @@ export default function AdminDocuments() {
                                       className="doc-btn view-btn"
                                       onClick={() => {
                                         if (evidenceHref) {
-                                          window.open(evidenceHref, "_blank", "noopener");
+                                          evidence.openEvidence(evidenceHref);
                                         } else {
                                           toast.info("No evidence link provided.");
                                         }
@@ -2108,6 +2110,7 @@ export default function AdminDocuments() {
           </div>
         </div>
       )}
+      {evidence.modal}
     </div>
   );
 }

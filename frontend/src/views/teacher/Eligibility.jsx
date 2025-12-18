@@ -1,6 +1,7 @@
 import "./Eligibility.css";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { EvidenceLinkButton, useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   ELIGIBILITY_TYPES,
   listMyEligibility,
@@ -28,6 +29,7 @@ export default function Eligibility() {
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const evidence = useEvidenceViewer();
 
   useEffect(() => {
     refreshRecords();
@@ -297,9 +299,12 @@ export default function Eligibility() {
                         </div>
                       </td>
                       <td>
-                        <a href={record.evidenceLink} target="_blank" rel="noopener noreferrer" className="link">
-                          View
-                        </a>
+                        <EvidenceLinkButton
+                          href={record.evidenceLink}
+                          onOpen={evidence.openEvidence}
+                          className="link"
+                          label="View"
+                        />
                       </td>
                       <td>
                         <span className={`status-badge small ${statusClass}`}>
@@ -334,6 +339,7 @@ export default function Eligibility() {
           </div>
         )}
       </section>
+      {evidence.modal}
     </div>
   );
 }

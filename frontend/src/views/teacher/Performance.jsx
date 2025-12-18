@@ -1,6 +1,7 @@
 import "./Performance.css";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { EvidenceLinkButton, useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   listPerformanceRecords,
   createPerformanceRecord,
@@ -52,6 +53,7 @@ export default function Performance() {
   const [submitting, setSubmitting] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const evidence = useEvidenceViewer();
 
   const teacherId = localStorage.getItem("userId");
 
@@ -340,9 +342,12 @@ export default function Performance() {
                       <td>{performanceLabel}</td>
                       <td>
                         {evidenceHref ? (
-                          <a href={evidenceHref} target="_blank" rel="noopener noreferrer" className="link">
-                            View Evidence
-                          </a>
+                          <EvidenceLinkButton
+                            href={evidenceHref}
+                            onOpen={evidence.openEvidence}
+                            className="link"
+                            label="View Evidence"
+                          />
                         ) : (
                           "—"
                         )}
@@ -382,6 +387,7 @@ export default function Performance() {
           </div>
         )}
       </section>
+      {evidence.modal}
     </div>
   );
 }

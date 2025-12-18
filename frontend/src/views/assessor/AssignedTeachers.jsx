@@ -3,6 +3,7 @@ import "./AssignedTeachers.css";
 import axios from "axios";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { useEvidenceViewer } from "../../components/EvidenceViewer";
 
 import {
   adminReviewEducation
@@ -199,6 +200,7 @@ export default function AssignedTeachers() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
+  const evidence = useEvidenceViewer();
 
   const loadAssignments = useCallback(async ({ silent = false } = {}) => {
     if (silent) {
@@ -693,7 +695,7 @@ export default function AssignedTeachers() {
                                   <div className="doc-actions">
                                     <button
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
@@ -750,7 +752,7 @@ export default function AssignedTeachers() {
                                   <div className="doc-actions">
                                     <button
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
@@ -806,7 +808,7 @@ export default function AssignedTeachers() {
                                   <div className="doc-actions">
                                     <button
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
@@ -864,7 +866,7 @@ export default function AssignedTeachers() {
                                   <div className="doc-actions">
                                     <button
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
@@ -922,7 +924,7 @@ export default function AssignedTeachers() {
                                       className="doc-btn view-btn"
                                       onClick={() => {
                                         if (evidenceHref) {
-                                          window.open(evidenceHref, "_blank", "noopener");
+                                          evidence.openEvidence(evidenceHref);
                                         } else {
                                           toast.info("No evidence link provided.");
                                         }
@@ -988,7 +990,7 @@ export default function AssignedTeachers() {
                                       className="doc-btn view-btn"
                                       onClick={() => {
                                         if (evidenceHref) {
-                                          window.open(evidenceHref, "_blank", "noopener");
+                                          evidence.openEvidence(evidenceHref);
                                         } else {
                                           toast.info("No evidence link provided.");
                                         }
@@ -1040,6 +1042,7 @@ export default function AssignedTeachers() {
           );
         })}
       </div>
+      {evidence.modal}
     </div>
   );
 }

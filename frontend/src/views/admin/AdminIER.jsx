@@ -1,6 +1,7 @@
 import "./AdminIER.css";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   listIER,
   getIER,
@@ -55,6 +56,7 @@ export default function AdminIER() {
   const [detailModal, setDetailModal] = useState(null);
   const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
   const [removingId, setRemovingId] = useState(null);
+  const evidence = useEvidenceViewer();
 
   function formatPosition(label, code) {
     const resolvedLabel = getPositionLabel(code) || label || "--";
@@ -547,7 +549,7 @@ export default function AdminIER() {
                                   <small>{record.school}</small>
                                 </div>
                                 {record.evidenceLink && (
-                                  <button type="button" onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}>View</button>
+                                  <button type="button" onClick={() => evidence.openEvidence(record.evidenceLink)}>View</button>
                                 )}
                               </li>
                             ))}
@@ -568,7 +570,7 @@ export default function AdminIER() {
                                   <small>{formatDate(record.startDate)} - {formatDate(record.endDate)} | {record.hours} hrs</small>
                                 </div>
                                 {record.evidenceLink && (
-                                  <button type="button" onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}>View</button>
+                                  <button type="button" onClick={() => evidence.openEvidence(record.evidenceLink)}>View</button>
                                 )}
                               </li>
                             ))}
@@ -589,7 +591,7 @@ export default function AdminIER() {
                                   <small>{formatDate(record.startDate)} - {record.isCurrent ? "Present" : formatDate(record.endDate)}</small>
                                 </div>
                                 {record.evidenceLink && (
-                                  <button type="button" onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}>View</button>
+                                  <button type="button" onClick={() => evidence.openEvidence(record.evidenceLink)}>View</button>
                                 )}
                               </li>
                             ))}
@@ -610,7 +612,7 @@ export default function AdminIER() {
                                   {record.rating && <small>Rating: {record.rating}</small>}
                                 </div>
                                 {record.evidenceLink && (
-                                  <button type="button" onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}>View</button>
+                                  <button type="button" onClick={() => evidence.openEvidence(record.evidenceLink)}>View</button>
                                 )}
                               </li>
                             ))}
@@ -634,7 +636,7 @@ export default function AdminIER() {
                               <small>Status: {record.status}</small>
                             </div>
                             {record.file_path && (
-                              <button type="button" onClick={() => window.open(record.file_path, "_blank", "noopener")}>View</button>
+                              <button type="button" onClick={() => evidence.openEvidence(record.file_path)}>View</button>
                             )}
                           </li>
                         ))}
@@ -647,6 +649,7 @@ export default function AdminIER() {
           </div>
         </div>
       )}
+      {evidence.modal}
     </div>
   );
 }

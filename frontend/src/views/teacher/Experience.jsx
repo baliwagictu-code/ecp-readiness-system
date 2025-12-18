@@ -1,6 +1,7 @@
 import "./Experience.css";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { EvidenceLinkButton, useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   EXPERIENCE_DOCUMENT_TYPES,
   EXPERIENCE_TYPES,
@@ -68,6 +69,7 @@ export default function Experience() {
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const evidence = useEvidenceViewer();
 
   useEffect(() => {
     refreshRecords();
@@ -451,9 +453,12 @@ export default function Experience() {
                       <td>{durationLabel}</td>
                       <td>{yearsValue}</td>
                       <td>
-                        <a href={record.evidenceLink} target="_blank" rel="noopener noreferrer" className="link">
-                          View
-                        </a>
+                        <EvidenceLinkButton
+                          href={record.evidenceLink}
+                          onOpen={evidence.openEvidence}
+                          className="link"
+                          label="View"
+                        />
                       </td>
                       <td>
                         <span className={`status-badge small ${normalizedStatus}`}>{statusLabel}</span>
@@ -486,6 +491,7 @@ export default function Experience() {
           </div>
         )}
       </section>
+      {evidence.modal}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import "./Achievements.css";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
+import { EvidenceLinkButton, useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   ACHIEVEMENT_CATEGORIES,
   ACHIEVEMENT_LEVELS,
@@ -28,6 +29,7 @@ export default function Achievements() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const evidence = useEvidenceViewer();
 
   useEffect(() => {
     loadAchievements();
@@ -305,13 +307,11 @@ export default function Achievements() {
                         )}
                       </td>
                       <td>
-                        <button
-                          type="button"
-                          className="link-btn"
-                          onClick={() => window.open(achievement.evidenceLink, "_blank", "noopener")}
-                        >
-                          View
-                        </button>
+                        <EvidenceLinkButton
+                          href={achievement.evidenceLink}
+                          onOpen={evidence.openEvidence}
+                          label="View"
+                        />
                       </td>
                       <td>
                         <div className="achievement-actions">
@@ -338,6 +338,7 @@ export default function Achievements() {
           </div>
         )}
       </div>
+      {evidence.modal}
     </div>
   );
 }
