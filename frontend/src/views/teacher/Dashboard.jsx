@@ -1,48 +1,17 @@
 import "./Dashboard.css";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  PieChart,
-  Pie,
-  Cell,
-  ResponsiveContainer,
   LineChart,
   Line,
   XAxis,
   YAxis,
   Tooltip,
-  CartesianGrid
+  CartesianGrid,
+  ResponsiveContainer
 } from "recharts";
-
-// Donut chart data
-const donutData = [
-  { name: "Domain 1", value: 5 },
-  { name: "Domain 2", value: 3 },
-  { name: "Domain 3", value: 2 },
-  { name: "Domain 4", value: 1 }
-];
-
-const COLORS = ["#1E4C8A", "#2F74C0", "#4D9DE0", "#76B1E5"];
-
-function AchievementDonut() {
-  return (
-    <ResponsiveContainer width="100%" height={200}>
-      <PieChart>
-        <Pie
-          data={donutData}
-          cx="50%"
-          cy="50%"
-          innerRadius={45}
-          outerRadius={70}
-          dataKey="value"
-        >
-          {donutData.map((entry, index) => (
-            <Cell key={index} fill={COLORS[index]} />
-          ))}
-        </Pie>
-      </PieChart>
-    </ResponsiveContainer>
-  );
-}
+import { POSITION_TITLE_OPTIONS, getPositionLabel } from "../../constants/positionTitles";
+import { getReadiness } from "../../services/readinessApi";
 
 const ipcrfData = [
   { year: "2021", rating: 4.1 },
@@ -51,129 +20,187 @@ const ipcrfData = [
   { year: "2024", rating: 4.4 }
 ];
 
-function IPCRFLine() {
-  return (
-    <ResponsiveContainer width="100%" height={200}>
-      <LineChart data={ipcrfData}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="year" />
-        <YAxis domain={[3.5, 5]} />
-        <Tooltip />
-        <Line type="monotone" dataKey="rating" stroke="#1E4C8A" strokeWidth={3} />
-      </LineChart>
-    </ResponsiveContainer>
-  );
+const quickActions = [
+  { label: "Check readiness", to: "/readiness" },
+  { label: "Upload IPCRF", to: "/ipcrf" },
+  { label: "Add achievement", to: "/achievements/add" },
+  { label: "Manage documents", to: "/documents" }
+];
+
+function percent(value) {
+  const numeric = Number(value);
+  if (Number.isNaN(numeric)) return "0";
+  return Math.max(0, Math.min(100, numeric)).toFixed(0);
 }
 
+function humanizeMissing(text) {
+  if (!text) return "Complete the missing requirement.";
+  return text.replace(/gate/gi, "requirement");
+}
 
 export default function Dashboard() {
-  const userEmail = localStorage.getItem("userEmail");
+  const userEmail = localStorage.getItem("userEmail") || "Teacher";
+  const savedTarget = useMemo(() => localStorage.getItem("readinessTargetPosition") || POSITION_TITLE_OPTIONS[0]?.value || "", []);
+  const [targetPosition] = useState(savedTarget);
+  const [readiness, setReadiness] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      if (!targetPosition) return;
+      setLoading(true);
+      try {
+        const response = await getReadiness({ targetPositionCode: targetPosition });
+        if (cancelled) return;
+        setReadiness(response?.data || null);
+      } catch (err) {
+        if (cancelled) return;
+        setReadiness(null);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    load();
+    return () => { cancelled = true; };
+  }, [targetPosition]);
+
+  const readinessScore = readiness?.readiness_score != null ? Number(readiness.readiness_score) : 0;
+  const readinessPercent = Math.max(0, Math.min(100, readinessScore));
+  const missingItems = Array.isArray(readiness?.missing) ? readiness.missing.slice(0, 4) : [];
+  const targetLabel = readiness?.target_position?.label || getPositionLabel(targetPosition) || "Target position";
+  const qualificationStatus = (readiness?.qualification_status || "NOT_READY").replace(/_/g, " ");
+
+  const readinessStatus = readinessPercent >= 85 ? "Ready" : readinessPercent >= 60 ? "On track" : "Keep going";
+
+  const activityFeed = [
+    { label: "Uploaded IPCRF", detail: "Awaiting validation", date: "Today" },
+    { label: "Training hours updated", detail: "12 new hours added", date: "Yesterday" },
+    { label: "Achievement saved", detail: "Literacy webinar", date: "Dec 12" },
+    { label: "Education record", detail: "Master’s transcript uploaded", date: "Dec 10" }
+  ];
 
   return (
-    <div className="dashboard-container">
-
-        <h1 className="dashboard-title">Welcome, {userEmail}</h1>
-        <p className="dashboard-subtitle">
-          Here is your current progress in the ECP Readiness System.
-        </p>
-
-        {/* TOP GRID: CARDS */}
-        <div className="dashboard-grid">
-
-          <div className="card">
-            <h3 className="card-title">Achievements</h3>
-            <p className="card-value">12</p>
-            <Link to="/achievements" className="card-btn">View</Link>
+    <div className="t-dashboard-shell">
+      <div className="t-hero">
+        <div>
+          <p className="eyebrow">Your growth hub</p>
+          <h1>Hi {userEmail.split("@")[0] || "teacher"}, here’s your snapshot</h1>
+          <p className="hero-sub">Track readiness, keep requirements moving, and stay promotion-ready.</p>
+          <div className="hero-chips">
+            <span className="chip">Target: {targetLabel}</span>
+            <span className="chip">Status: {qualificationStatus}</span>
+            <span className="chip highlight">Readiness: {percent(readinessPercent)}%</span>
           </div>
+        </div>
+        <div className="hero-badge">
+          <span className="badge-label">Readiness</span>
+          <strong>{percent(readinessPercent)}%</strong>
+          <span className="badge-sub">{readinessStatus}</span>
+          <Link to="/readiness" className="hero-link">See details →</Link>
+        </div>
+      </div>
 
-          <div className="card">
-            <h3 className="card-title">Required (Next Rank)</h3>
-            <p className="card-value">20</p>
-            <Link to="/readiness" className="card-btn">Check Requirements</Link>
+      <div className="quick-actions">
+        {quickActions.map((action) => (
+          <Link key={action.to} to={action.to} className="quick-card">
+            <span>{action.label}</span>
+            <span className="arrow">→</span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="stats-grid">
+        <div className="stat-card">
+          <span className="stat-label">Readiness score</span>
+          <span className="stat-value accent">{percent(readinessPercent)}%</span>
+          <span className="stat-sub">Auto-updates from your records</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Requirements left</span>
+          <span className="stat-value warn">{missingItems.length}</span>
+          <span className="stat-sub">Finish these to compute fully</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Target position</span>
+          <span className="stat-value">{targetLabel}</span>
+          <span className="stat-sub">Change target in Readiness Check</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">IPCRF trend</span>
+          <span className="stat-value success">Stable</span>
+          <span className="stat-sub">Keep ratings at 4.0+</span>
+        </div>
+      </div>
+
+      <div className="panels-grid">
+        <div className="panel">
+          <div className="panel-head">
+            <h3>Promotion readiness</h3>
+            <span className="pill">Live</span>
           </div>
-
-          <div className="card">
-            <h3 className="card-title">IPCRF Rating</h3>
-            <p className="card-value">4.3</p>
-            <Link to="/ipcrf" className="card-btn">Upload/View</Link>
+          <div className="progress">
+            <div className="progress-fill" style={{ width: `${percent(readinessPercent)}%` }} />
+            <div className="progress-text">{percent(readinessPercent)}% ready for {targetLabel}</div>
           </div>
-
-          <div className="card">
-            <h3 className="card-title">Readiness</h3>
-            <p className="card-value status-good">62%</p>
-            <Link to="/readiness" className="card-btn">Analyze</Link>
-          </div>
-
+          <Link to="/readiness" className="panel-link">Open readiness checker</Link>
         </div>
 
-        {/* LATEST ACHIEVEMENTS SECTION */}
-        <div className="section">
-          <h2 className="section-title">Latest Achievements</h2>
-
-          <div className="achievement-list">
-            <div className="achievement-item">
-              <span>🏅 Attended National Webinar on Literacy</span>
-              <span className="achievement-date">Jan 22, 2025</span>
-            </div>
-
-            <div className="achievement-item">
-              <span>📄 Completed LAC Session 3</span>
-              <span className="achievement-date">Jan 15, 2025</span>
-            </div>
-
-            <div className="achievement-item">
-              <span>🎓 Training: Advanced PPST Understanding</span>
-              <span className="achievement-date">Jan 9, 2025</span>
-            </div>
+        <div className="panel">
+          <div className="panel-head">
+            <h3>Next steps</h3>
+            <span className="pill pill-soft">Action</span>
           </div>
-
-          <Link to="/achievements" className="section-btn">See All Achievements</Link>
+          {loading && <p className="muted">Loading...</p>}
+          {!loading && missingItems.length === 0 && <p className="muted">No pending requirements. Great job!</p>}
+          <ul className="list">
+            {missingItems.map((item, idx) => (
+              <li key={idx} className="list-row">
+                <div className="dot" />
+                <span className="list-title">{humanizeMissing(item)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
-        {/* CHARTS SECTION */}
-        <div className="charts-grid">
-
-          {/* Readiness Progress Bar */}
-          <div className="chart-card">
-            <h3 className="chart-title">Promotion Readiness</h3>
-            <div className="progress-bar">
-              <div className="progress-fill" style={{ width: "62%" }}>62%</div>
-            </div>
+        <div className="panel wide">
+          <div className="panel-head">
+            <h3>IPCRF trend</h3>
+            <span className="pill pill-soft">Performance</span>
           </div>
-
-          {/* Achievement Donut Chart */}
-          <div className="chart-card">
-            <h3 className="chart-title">Achievements by Category</h3>
-            <AchievementDonut />
+          <div className="chart-wrap">
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={ipcrfData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="year" />
+                <YAxis domain={[3.5, 5]} tick={{ fontSize: 12 }} />
+                <Tooltip />
+                <Line type="monotone" dataKey="rating" stroke="#0ea5e9" strokeWidth={3} dot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
           </div>
-
-          {/* IPCRF Trend Chart */}
-          <div className="chart-card">
-            <h3 className="chart-title">IPCRF Rating Trend</h3>
-            <IPCRFLine />
-          </div>
-
         </div>
 
-
-        {/* READINESS SUMMARY SECTION */}
-        <div className="section">
-          <h2 className="section-title">Promotion Readiness Summary</h2>
-
-          <div className="readiness-box">
-            <p>You are currently <strong>62% ready</strong> for Master Teacher I.</p>
-            <p>Needed to qualify:</p>
-
-            <ul className="needed-list">
-              <li>✔ Add 8 more PPST-aligned achievements</li>
-              <li>✔ Maintain IPCRF rating of 4.0+</li>
-              <li>✔ Upload missing certificates</li>
-            </ul>
+        <div className="panel">
+          <div className="panel-head">
+            <h3>Recent activity</h3>
+            <span className="pill pill-soft">Updates</span>
           </div>
-
-          <Link to="/readiness" className="section-btn">View Full Analysis</Link>
+          <ul className="list">
+            {activityFeed.map((item, idx) => (
+              <li key={idx} className="list-row">
+                <div className="avatar-small">{item.label.slice(0, 1)}</div>
+                <div className="list-col">
+                  <span className="list-title">{item.label}</span>
+                  <span className="list-sub">{item.detail}</span>
+                </div>
+                <span className="list-sub">{item.date}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-
+      </div>
     </div>
   );
 }

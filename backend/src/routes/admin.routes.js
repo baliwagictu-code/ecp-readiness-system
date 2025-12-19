@@ -14,6 +14,7 @@ const {
   TeacherAnnouncement
 } = require("../models");
 const { resolvePosition } = require("../constants/positionTitles");
+const { evaluateReadiness } = require("../services/readiness.service");
 
 // GET ALL TEACHERS
 router.get("/teachers", auth, requireRole("admin", "assessor"), async (req, res) => {
@@ -31,6 +32,26 @@ router.get("/teachers", auth, requireRole("admin", "assessor"), async (req, res)
   }
 });
 
+function formatReadinessForUi(readiness) {
+  if (!readiness) return null;
+
+  const scoreValue = readiness.readiness_score != null
+    ? Number(Number(readiness.readiness_score).toFixed(2))
+    : null;
+
+  return {
+    score: scoreValue,
+    target: readiness.target_position?.label || readiness.target_position?.code || null,
+    qualificationStatus: readiness.qualification_status,
+    breakdown: Array.isArray(readiness.breakdown)
+      ? readiness.breakdown.map((item) => ({ label: item.label, value: item.value, required: item.required }))
+      : [],
+    missing: readiness.missing || [],
+    recommendations: readiness.recommendations || [],
+    explanation: readiness.explanation || []
+  };
+}
+
 // GET TEACHER OVERVIEW (aggregated)
 router.get("/teachers/:id/overview", auth, requireRole("admin", "assessor"), async (req, res) => {
   try {
@@ -47,7 +68,7 @@ router.get("/teachers/:id/overview", auth, requireRole("admin", "assessor"), asy
       return res.status(404).json({ message: "Teacher not found" });
     }
 
-    const [education, eligibility, training, experience, achievements, ipcrf, applications] = await Promise.all([
+    const [education, eligibility, training, experience, achievements, ipcrf, applications, readinessResult] = await Promise.all([
       TeacherEducation.findAll({ where: { teacherId }, order: [["createdAt", "DESC"]] }),
       TeacherEligibility.findAll({ where: { teacherId }, order: [["createdAt", "DESC"]] }),
       TeacherTraining.findAll({ where: { teacherId }, order: [["startDate", "DESC"]] }),
@@ -64,7 +85,11 @@ router.get("/teachers/:id/overview", auth, requireRole("admin", "assessor"), asy
           }
         ],
         order: [["submittedAt", "DESC"]]
-      })
+      }),
+      evaluateReadiness({
+        teacherId,
+        targetPositionCode: req.query.targetPositionCode || req.query.targetPosition || teacher.positionCode
+      }).catch((err) => ({ __error: err }))
     ]);
 
     const name = [teacher.firstName, teacher.middleName, teacher.lastName].filter(Boolean).join(" ") || teacher.email?.split("@")[0] || "Teacher";
@@ -87,6 +112,12 @@ router.get("/teachers/:id/overview", auth, requireRole("admin", "assessor"), asy
       contactNumber: teacher.contactNumber || "--"
     };
 
+    if (readinessResult?.__error) {
+      console.error("Readiness evaluation error (overview):", readinessResult.__error);
+    }
+
+    const readiness = readinessResult?.__error ? null : formatReadinessForUi(readinessResult);
+
     const payload = {
       profile,
       employment: experience.map((item) => item.get ? item.get({ plain: true }) : item),
@@ -96,7 +127,7 @@ router.get("/teachers/:id/overview", auth, requireRole("admin", "assessor"), asy
       experience: experience.map((item) => item.get ? item.get({ plain: true }) : item),
       performance: ipcrf?.rows || [],
       achievements: achievements.map((item) => item.get ? item.get({ plain: true }) : item),
-      readiness: null,
+      readiness,
       applications: applications.map((item) => {
         const plain = item.get ? item.get({ plain: true }) : item;
         return {
@@ -108,6 +139,10 @@ router.get("/teachers/:id/overview", auth, requireRole("admin", "assessor"), asy
         };
       })
     };
+
+    if (readiness?.score != null) {
+      payload.profile.readiness = Math.round(readiness.score);
+    }
 
     res.json(payload);
   } catch (err) {

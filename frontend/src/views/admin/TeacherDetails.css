@@ -20,6 +20,134 @@
   border: 1px solid #e5e7eb;
 }
 
+.td-hero-card {
+  background: #ffffff;
+  color: #0f172a;
+  padding: 20px;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(15,23,42,0.08);
+  border: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.td-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.td-hero-left {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex: 1 1 320px;
+}
+
+.td-avatar-large {
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 24px;
+  box-shadow: 0 12px 28px rgba(37,99,235,0.28);
+}
+
+.td-hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.td-hero-text h1 {
+  margin: 0;
+  font-size: 26px;
+  color: #0f172a;
+}
+
+.td-hero-sub {
+  margin: 0;
+  color: #475569;
+  font-size: 14px;
+}
+
+.td-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.td-chip {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.td-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.td-meta {
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #1f2937;
+}
+
+.td-hero-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.td-metric-card {
+  min-width: 140px;
+  background: #f0f9ff;
+  border: 1px solid #e0f2fe;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metric-label {
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.metric-value {
+  color: #0ea5e9;
+  font-weight: 800;
+  font-size: 22px;
+}
+
+.td-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
 .td-back {
   display: inline-flex;
   align-items: center;

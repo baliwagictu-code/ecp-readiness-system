@@ -33,6 +33,7 @@ app.use("/api/announcements", require("./src/routes/announcement.routes"));
 
 // New IPCRF route
 app.use("/api/ipcrf", require("./src/routes/ipcrf.routes"));
+app.use("/api/readiness", require("./src/routes/readiness.routes"));
 
 const adminRoutes = require("./src/routes/admin.routes");
 app.use("/api/admin", adminRoutes);

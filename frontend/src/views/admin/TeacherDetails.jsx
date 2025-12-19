@@ -70,42 +70,66 @@ export default function TeacherDetails() {
 
   const profile = data.profile || {};
   const displayName = profile.name || [profile.firstName, profile.lastName].filter(Boolean).join(" ") || "Unnamed";
+  const readinessPercent = profile.readiness ?? data.readiness?.score ?? 0;
+  const heroFields = [
+    { label: "School", value: profile.school || "--" },
+    { label: "Position", value: profile.position || "--" },
+    { label: "Grade Level", value: profile.gradeLevel || "--" },
+    { label: "Sex", value: profile.sex || "--" },
+    { label: "Birthdate", value: formatDate(profile.birthDate) },
+    { label: "Contact", value: profile.contactNumber || "--" },
+    { label: "Email", value: profile.email || "--" }
+  ];
 
   return (
     <div className="admin-teacherdetails-container">
-      <header className="td-header">
-        <div>
-          <button type="button" className="td-back" onClick={() => navigate(-1)}>
-            ← Back
-          </button>
-          <h1>{displayName}</h1>
-          <p className="subtitle">{profile.position || "--"} • {profile.school || "--"}</p>
-          <div className="meta-row">
-            <span className="meta">Employee ID: {profile.employeeId || "--"}</span>
-            <span className="meta">Email: {profile.email || "--"}</span>
-            <span className="meta">Contact: {profile.contactNumber || "--"}</span>
+      <button type="button" className="td-back" onClick={() => navigate(-1)}>
+        ← Back
+      </button>
+
+      <div className="td-hero-card">
+        <div className="td-hero-top">
+          <div className="td-hero-left">
+            <div className="td-avatar-large" aria-hidden>
+              {getInitials(profile.name || profile.email || "Teacher")}
+            </div>
+            <div className="td-hero-text">
+              <h1>{displayName}</h1>
+              <p className="td-hero-sub">{profile.position || "--"} • {profile.school || "--"}</p>
+              <div className="td-chip-row">
+                <span className="td-chip">Employee ID: {profile.employeeId || "--"}</span>
+                <span className="td-chip">Grade: {profile.gradeLevel || "--"}</span>
+                <span className="td-chip">Status: {profile.status || "Active"}</span>
+              </div>
+              <div className="td-meta-row">
+                <span className="td-meta">Email: {profile.email || "--"}</span>
+                <span className="td-meta">Contact: {profile.contactNumber || "--"}</span>
+              </div>
+            </div>
+          </div>
+          <div className="td-hero-metrics">
+            <div className="td-metric-card">
+              <span className="metric-label">Readiness</span>
+              <span className="metric-value">{readinessPercent}%</span>
+            </div>
+            <div className="td-metric-card">
+              <span className="metric-label">Status</span>
+              <StatusPill status={profile.status || "Active"} />
+            </div>
           </div>
         </div>
-        <div className="td-header-actions">
-          <div className="readiness-chip">
-            <span>Readiness</span>
-            <strong>{(profile.readiness ?? data.readiness?.score ?? 0)}%</strong>
-          </div>
-          <span className={`status-chip ${profile.status ? profile.status.toLowerCase() : "active"}`}>
-            {profile.status || "Active"}
-          </span>
+
+        <div className="td-hero-grid">
+          {heroFields.map((field) => (
+            <div key={field.label} className="profile-field">
+              <span className="profile-label">{field.label}</span>
+              <span className="profile-value">{field.value}</span>
+            </div>
+          ))}
         </div>
-      </header>
+      </div>
 
       <div className="td-sections">
-        <section id="section-profile" className="section-anchor">
-          <div className="section-divider-title">
-            <span>Profile</span>
-          </div>
-          <div className="td-panel">
-            <ProfileSection profile={profile} />
-          </div>
-        </section>
         <section id="section-employment" className="section-anchor">
           <div className="section-divider-title">
             <span>Employment</span>
@@ -197,49 +221,6 @@ export default function TeacherDetails() {
       </div>
 
       {evidence.modal}
-    </div>
-  );
-}
-
-function ProfileSection({ profile }) {
-  const profileFields = [
-    { label: "Name", value: profile.name || "--" },
-    { label: "Email", value: profile.email || "--" },
-    { label: "Employee ID", value: profile.employeeId || "--" },
-    { label: "Position", value: profile.position || "--" },
-    { label: "Grade Level", value: profile.gradeLevel || "--" },
-    { label: "School", value: profile.school || "--" },
-    { label: "Sex", value: profile.sex || "--" },
-    { label: "Birthdate", value: formatDate(profile.birthDate) },
-    { label: "Contact", value: profile.contactNumber || "--" },
-    { label: "Status", value: <StatusPill status={profile.status || "Active"} /> }
-  ];
-
-  return (
-    <div className="card profile-card">
-      <div className="profile-header-row">
-        <div className="profile-avatar" aria-hidden>
-          {getInitials(profile.name || profile.email || "Teacher")}
-        </div>
-        <div className="profile-header-text">
-          <h2 className="profile-title">Profile</h2>
-          <p className="profile-subtext">Key identifiers and contact details</p>
-          <div className="profile-chip-row">
-            <span className="profile-chip">Employee ID: {profile.employeeId || "--"}</span>
-            <span className="profile-chip">Grade: {profile.gradeLevel || "--"}</span>
-            <span className="profile-chip">Status: {profile.status || "Active"}</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="profile-grid">
-        {profileFields.map((field) => (
-          <div key={field.label} className="profile-field">
-            <span className="profile-label">{field.label}</span>
-            <span className="profile-value">{field.value}</span>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
