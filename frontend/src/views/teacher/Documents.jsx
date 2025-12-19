@@ -8,6 +8,8 @@ import {
   deleteTeacherDocument
 } from "../../services/teacherDocumentsApi";
 
+const SCROLL_STORAGE_KEY = "teacherDocumentsScrollY";
+
 export default function Documents() {
   const [docTypes, setDocTypes] = useState([]);
   const [existingDocs, setExistingDocs] = useState([]);
@@ -47,6 +49,27 @@ export default function Documents() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    // Restore last scroll position for this page, even after reload.
+    const saved = Number(sessionStorage.getItem(SCROLL_STORAGE_KEY));
+    if (Number.isFinite(saved) && saved > 0) {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: saved, behavior: "auto" });
+      });
+    }
+
+    const handleScroll = () => {
+      sessionStorage.setItem(SCROLL_STORAGE_KEY, String(window.scrollY));
+    };
+
+    window.addEventListener("scroll", handleScroll);
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      sessionStorage.setItem(SCROLL_STORAGE_KEY, String(window.scrollY));
+    };
+  }, []);
 
   function handleChange(docType, value) {
     setDriveLinks(prev => ({ ...prev, [docType]: value }));
@@ -165,6 +188,7 @@ export default function Documents() {
 
                 <div className="doc-actions">
                   <button
+                    type="button"
                     className="submit-btn"
                     onClick={() => handleSubmit(dt.docType)}
                     disabled={inputDisabled || isSaving}
@@ -174,6 +198,7 @@ export default function Documents() {
                   </button>
                   {canDelete && (
                     <button
+                      type="button"
                       className="delete-btn"
                       onClick={() => handleDelete(currentDoc)}
                       disabled={isDeleting}

@@ -62,6 +62,8 @@ const ASSIGNMENT_FILTER_LABELS = {
   unassigned: "Unassigned"
 };
 
+const SCROLL_STORAGE_KEY = "adminDocumentsScrollY";
+
 function formatDate(value) {
   if (!value) return "Not specified";
   const parsed = new Date(value);
@@ -321,12 +323,36 @@ export default function AdminDocuments() {
   const evidence = useEvidenceViewer();
 
   useEffect(() => {
-    loadDocuments();
+    // Restore last scroll position for this page, even after reload.
+    const saved = Number(sessionStorage.getItem(SCROLL_STORAGE_KEY));
+    if (Number.isFinite(saved) && saved > 0) {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: saved, behavior: "auto" });
+      });
+    }
+
+    const handleScroll = () => {
+      sessionStorage.setItem(SCROLL_STORAGE_KEY, String(window.scrollY));
+    };
+
+    window.addEventListener("scroll", handleScroll);
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      sessionStorage.setItem(SCROLL_STORAGE_KEY, String(window.scrollY));
+    };
   }, []);
 
-  async function loadDocuments() {
+  useEffect(() => {
+    loadDocuments({ showSpinner: true });
+  }, []);
+
+  async function loadDocuments({ showSpinner = false, preserveScroll = false } = {}) {
+    const previousScroll = preserveScroll ? window.scrollY : null;
     try {
-      setLoading(true);
+      if (showSpinner) {
+        setLoading(true);
+      }
       const headers = { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } };
       const [
         educationRes,
@@ -524,6 +550,11 @@ export default function AdminDocuments() {
       toast.error("Failed to load submissions");
     } finally {
       setLoading(false);
+      if (preserveScroll && previousScroll != null) {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: previousScroll, behavior: "auto" });
+        });
+      }
     }
   }
 
@@ -578,7 +609,7 @@ export default function AdminDocuments() {
         { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
       );
       toast.success("Performance record approved");
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to approve performance record");
@@ -596,7 +627,7 @@ export default function AdminDocuments() {
         { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
       );
       toast.success("Performance record rejected");
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to reject performance record");
@@ -639,7 +670,7 @@ export default function AdminDocuments() {
       await axios.put(`/api/ipcrf/${metricsModal.record.id}/metrics`, payload, { headers });
       toast.success("IPCRF metrics updated");
       closeMetricsModal();
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to update IPCRF metrics");
@@ -661,7 +692,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewEducation(id, { status, reviewerComments });
       toast.success(`Education marked as ${status}`);
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to update education record");
@@ -681,7 +712,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewEligibility(id, { status, reviewerComments });
       toast.success(`Eligibility marked as ${status}`);
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to update eligibility record");
@@ -793,7 +824,7 @@ export default function AdminDocuments() {
       });
       toast.success("Teacher added to IER");
       closeIERModal();
-      await loadDocuments();
+      await loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error("create IER", error);
       const message = error?.response?.data?.message || "Failed to create IER entry";
@@ -819,7 +850,7 @@ export default function AdminDocuments() {
     try {
       await setIERRemark(entry.id, { status, note });
       toast.success(`Remark updated to ${status.toUpperCase()}`);
-      await loadDocuments();
+      await loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error("set IER remark", error);
       const message = error?.response?.data?.message || "Failed to update remark";
@@ -842,7 +873,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewTraining(id, { status, reviewerComments });
       toast.success(`Training marked as ${status}`);
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to update training record");
@@ -862,7 +893,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewExperience(id, { status, reviewerComments });
       toast.success(`Experience marked as ${status}`);
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to update experience record");
@@ -873,7 +904,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewAchievement(id, { status: "Approved" });
       toast.success("Achievement approved");
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to approve achievement");
@@ -887,7 +918,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewAchievement(id, { status: "Rejected", reviewer_comments: comments });
       toast.success("Achievement rejected");
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to reject achievement");
@@ -939,7 +970,7 @@ export default function AdminDocuments() {
           : "Assignment saved"
       );
       setAssignmentModal(null);
-      await loadDocuments();
+      await loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to save assignment");
@@ -957,7 +988,7 @@ export default function AdminDocuments() {
       await removeDocumentAssignment(assignmentModal.teacher.teacherId);
       toast.success("Assignment removed");
       setAssignmentModal(null);
-      await loadDocuments();
+      await loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to remove assignment");
@@ -1036,6 +1067,7 @@ export default function AdminDocuments() {
           {STATUS_FILTERS.map((statusKey) => (
             <button
               key={statusKey}
+              type="button"
               className={`filter-btn ${filter === statusKey ? "active" : ""}`}
               onClick={() => setFilter(statusKey)}
             >
@@ -1387,12 +1419,14 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{label}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
                                       onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => reviewEducation(record.id, "Approved")}
                                       disabled={record.status === "Approved"}
@@ -1400,6 +1434,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => reviewEducation(record.id, "Rejected")}
                                       disabled={record.status === "Rejected"}
@@ -1443,12 +1478,14 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{label}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
                                       onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => reviewEligibility(record.id, "Approved")}
                                       disabled={record.status === "Approved"}
@@ -1456,6 +1493,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => reviewEligibility(record.id, "Rejected")}
                                       disabled={record.status === "Rejected"}
@@ -1499,12 +1537,14 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{statusLabel}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
                                       onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => reviewTraining(record.id, "Approved")}
                                       disabled={record.status === "Approved"}
@@ -1512,6 +1552,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => reviewTraining(record.id, "Rejected")}
                                       disabled={record.status === "Rejected"}
@@ -1557,12 +1598,14 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{statusLabel}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
                                       onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => reviewExperience(record.id, "Approved")}
                                       disabled={record.status === "Approved"}
@@ -1570,6 +1613,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => reviewExperience(record.id, "Rejected")}
                                       disabled={record.status === "Rejected"}
@@ -1617,12 +1661,14 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{reviewStatus}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn metrics-btn"
                                       onClick={() => openMetricsModal(teacher, record)}
                                     >
                                       Metrics
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
                                       onClick={() => {
                                         if (evidenceHref) {
@@ -1636,6 +1682,7 @@ export default function AdminDocuments() {
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => approvePerformance(record.id)}
                                       disabled={record.status === "approved"}
@@ -1643,6 +1690,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => rejectPerformance(record.id)}
                                       disabled={record.status === "rejected"}
@@ -1689,6 +1737,7 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{status}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
                                       onClick={() => {
                                         if (evidenceHref) {
@@ -1702,6 +1751,7 @@ export default function AdminDocuments() {
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => approveAchievement(achievement.id)}
                                       disabled={isApproved}
@@ -1709,6 +1759,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => rejectAchievement(achievement.id)}
                                       disabled={isRejected}

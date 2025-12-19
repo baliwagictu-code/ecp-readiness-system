@@ -11,6 +11,12 @@ function formatDate(value) {
   return parsed.toLocaleDateString();
 }
 
+function getInitials(name = "") {
+  const parts = name.trim().split(/\s+/).slice(0, 2);
+  const initials = parts.map((part) => part[0]?.toUpperCase() || "").join("");
+  return initials || "T";
+}
+
 function StatusPill({ status }) {
   const normalized = (status || "").toLowerCase();
   return <span className={`status-pill ${normalized || "pending"}`}>{status || "Pending"}</span>;
@@ -196,20 +202,43 @@ export default function TeacherDetails() {
 }
 
 function ProfileSection({ profile }) {
+  const profileFields = [
+    { label: "Name", value: profile.name || "--" },
+    { label: "Email", value: profile.email || "--" },
+    { label: "Employee ID", value: profile.employeeId || "--" },
+    { label: "Position", value: profile.position || "--" },
+    { label: "Grade Level", value: profile.gradeLevel || "--" },
+    { label: "School", value: profile.school || "--" },
+    { label: "Sex", value: profile.sex || "--" },
+    { label: "Birthdate", value: formatDate(profile.birthDate) },
+    { label: "Contact", value: profile.contactNumber || "--" },
+    { label: "Status", value: <StatusPill status={profile.status || "Active"} /> }
+  ];
+
   return (
-    <div className="card">
-      <h2>Profile</h2>
-      <div className="grid two-col">
-        <div className="field"><span className="label">Name</span><span>{profile.name || "--"}</span></div>
-        <div className="field"><span className="label">Email</span><span>{profile.email || "--"}</span></div>
-        <div className="field"><span className="label">Employee ID</span><span>{profile.employeeId || "--"}</span></div>
-        <div className="field"><span className="label">Position</span><span>{profile.position || "--"}</span></div>
-        <div className="field"><span className="label">Grade Level</span><span>{profile.gradeLevel || "--"}</span></div>
-        <div className="field"><span className="label">School</span><span>{profile.school || "--"}</span></div>
-        <div className="field"><span className="label">Sex</span><span>{profile.sex || "--"}</span></div>
-        <div className="field"><span className="label">Birthdate</span><span>{formatDate(profile.birthDate)}</span></div>
-        <div className="field"><span className="label">Contact</span><span>{profile.contactNumber || "--"}</span></div>
-        <div className="field"><span className="label">Status</span><StatusPill status={profile.status || "Active"} /></div>
+    <div className="card profile-card">
+      <div className="profile-header-row">
+        <div className="profile-avatar" aria-hidden>
+          {getInitials(profile.name || profile.email || "Teacher")}
+        </div>
+        <div className="profile-header-text">
+          <h2 className="profile-title">Profile</h2>
+          <p className="profile-subtext">Key identifiers and contact details</p>
+          <div className="profile-chip-row">
+            <span className="profile-chip">Employee ID: {profile.employeeId || "--"}</span>
+            <span className="profile-chip">Grade: {profile.gradeLevel || "--"}</span>
+            <span className="profile-chip">Status: {profile.status || "Active"}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="profile-grid">
+        {profileFields.map((field) => (
+          <div key={field.label} className="profile-field">
+            <span className="profile-label">{field.label}</span>
+            <span className="profile-value">{field.value}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
