@@ -27,6 +27,9 @@ export default function Login() {
       localStorage.setItem("userId", user.id);     // ⭐ critical
       localStorage.setItem("role", user.role);
       localStorage.setItem("token", res.data.token);
+      if (user.positionCode) {
+        localStorage.setItem("currentPositionCode", user.positionCode);
+      }
 
       // Redirect based on role
       if (user.role === "teacher") navigate("/dashboard");

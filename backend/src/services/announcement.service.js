@@ -61,6 +61,11 @@ function serializeApplication(record) {
   if (plain.announcement) {
     plain.announcement = serializeAnnouncement(plain.announcement);
   }
+  if (plain.teacher) {
+    const t = plain.teacher;
+    const parts = [t.firstName, t.middleName, t.lastName].filter(Boolean);
+    plain.teacher.fullName = parts.length ? parts.join(" ") : null;
+  }
   return plain;
 }
 
@@ -138,6 +143,13 @@ async function createAnnouncement({
     description
   } = payload;
 
+  const normalizedTitle = title ? title.trim() : "";
+  if (!normalizedTitle) {
+    const error = new Error("Title is required");
+    error.status = 400;
+    throw error;
+  }
+
   const positionMeta = resolvePosition({ code: positionCode, label: positionCode });
   if (!positionMeta) {
     const error = new Error("Invalid position code");
@@ -169,7 +181,7 @@ async function createAnnouncement({
   }
 
   const announcement = await TeacherAnnouncement.create({
-    title: title ? title.trim() || null : null,
+    title: normalizedTitle,
     positionCode: positionMeta.code,
     gradeLevelCode: gradeMeta.code,
     school: school ? school.trim() : null,
@@ -210,6 +222,16 @@ async function updateAnnouncement(id, { payload, attachment, remover }) {
 
   const { title, school, deadline, vacancies, description, positionCode, gradeLevelCode, status } = payload || {};
 
+  if (title !== undefined) {
+    const normalizedTitle = title ? title.trim() : "";
+    if (!normalizedTitle) {
+      const error = new Error("Title is required");
+      error.status = 400;
+      throw error;
+    }
+    announcement.title = normalizedTitle;
+  }
+
   if (status && !ANNOUNCEMENT_STATUSES.includes(status)) {
     const error = new Error("Invalid announcement status");
     error.status = 400;
@@ -236,10 +258,6 @@ async function updateAnnouncement(id, { payload, attachment, remover }) {
       }
       announcement.gradeLevelCode = gradeMeta.code;
     }
-  }
-
-  if (title !== undefined) {
-    announcement.title = title ? title.trim() || null : null;
   }
 
   if (school !== undefined) {
@@ -419,15 +437,28 @@ async function listApplications({
       { "$teacher.email$": { [Op.iLike]: query } },
       { "$announcement.title$": { [Op.iLike]: query } },
       { "$announcement.school$": { [Op.iLike]: query } },
-      { "$announcement.positionCode$": { [Op.iLike]: query } },
-      { "$announcement.positionLabel$": { [Op.iLike]: query } }
+      { "$announcement.positionCode$": { [Op.iLike]: query } }
     ];
   }
 
   const announcementInclude = {
     model: TeacherAnnouncement,
     as: "announcement",
-    required: true
+    required: true,
+    attributes: [
+      "id",
+      "title",
+      "positionCode",
+      "gradeLevelCode",
+      "school",
+      "deadline",
+      "vacancies",
+      "status",
+      "description",
+      "attachmentPath",
+      "createdAt",
+      "updatedAt"
+    ]
   };
 
   if (Object.keys(announcementWhere).length > 0) {
@@ -439,7 +470,7 @@ async function listApplications({
     {
       model: User,
       as: "teacher",
-      attributes: ["id", "email", "roleId"],
+      attributes: ["id", "email", "roleId", "firstName", "middleName", "lastName"],
       required: false
     }
   ];
@@ -500,7 +531,6 @@ async function listApplications({
     statusTotals.total += countValue;
     if (entry.status === "submitted") {
       announcementStats[id].submitted += countValue;
-      statusTotals.submitted += countValue;
     } else if (entry.status === "accepted") {
       announcementStats[id].accepted += countValue;
       statusTotals.accepted += countValue;
@@ -509,6 +539,13 @@ async function listApplications({
       statusTotals.rejected += countValue;
     }
   });
+
+  // Treat all applications as part of the "submitted" counter regardless of final status
+  Object.keys(announcementStats).forEach((id) => {
+    const stats = announcementStats[id];
+    stats.submitted = stats.total;
+  });
+  statusTotals.submitted = statusTotals.total;
 
   const totalPages = Math.max(1, Math.ceil(count / sanitizedPageSize));
   const effectivePage = count === 0 ? 1 : Math.min(sanitizedPage, totalPages);
@@ -646,13 +683,6 @@ async function markApplication({ applicationId, status, actorId, actorRole, sele
     await application.save({ transaction });
 
     if (status === "accepted") {
-      const existingIer = await TeacherIER.findOne({ where: { teacherId: application.teacherId }, transaction });
-      if (existingIer) {
-        const err = new Error("Teacher already has an IER entry");
-        err.status = 409;
-        throw err;
-      }
-
       if (!selection) {
         const err = new Error("IER selection is required to accept an application");
         err.status = 400;

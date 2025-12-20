@@ -5,8 +5,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 50;
+  z-index: 2000;
   padding: 10px;
+}
+
+/* Keep evidence viewer above any underlying modals */
+.td-modal-overlay.td-evidence-overlay {
+  z-index: 5000;
 }
 
 .td-modal {

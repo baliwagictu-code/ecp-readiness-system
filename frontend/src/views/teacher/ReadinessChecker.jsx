@@ -1,8 +1,14 @@
 import "./ReadinessChecker.css";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { ResponsiveContainer, RadialBarChart, RadialBar, PolarAngleAxis } from "recharts";
-import { POSITION_TITLE_OPTIONS, getPositionLabel } from "../../constants/positionTitles";
+import {
+  POSITION_TITLE_OPTIONS,
+  getPositionLabel,
+  getPositionMeta,
+  getNextHigherPosition,
+  evaluateTargetSelection
+} from "../../constants/positionTitles";
 import { getReadiness } from "../../services/readinessApi";
 
 function percent(value) {
@@ -29,31 +35,69 @@ function humanizeMissing(text) {
 }
 
 export default function ReadinessChecker() {
-  const defaultTarget = useMemo(() => {
-    const saved = localStorage.getItem("readinessTargetPosition");
-    if (saved) return saved;
-    return POSITION_TITLE_OPTIONS[0]?.value || "";
-  }, []);
+  const storedCurrentPosition = useMemo(
+    () => localStorage.getItem("currentPositionCode") || "",
+    []
+  );
+  const storedConfirmedTarget = useMemo(
+    () => localStorage.getItem("readinessTargetPosition") || "",
+    []
+  );
 
-  const [targetPosition, setTargetPosition] = useState(defaultTarget);
+  const [currentPosition, setCurrentPosition] = useState(storedCurrentPosition);
+  const defaultTarget = useMemo(
+    () => getNextHigherPosition(currentPosition) || POSITION_TITLE_OPTIONS[0]?.value || "",
+    [currentPosition]
+  );
+
+  const [proposedTarget, setProposedTarget] = useState(storedConfirmedTarget || defaultTarget);
+  const [confirmedTarget, setConfirmedTarget] = useState(storedConfirmedTarget || defaultTarget);
+  const [effectiveTarget, setEffectiveTarget] = useState(storedConfirmedTarget || defaultTarget);
+  const hasUserConfirmedRef = useRef(Boolean(storedConfirmedTarget));
   const [readiness, setReadiness] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showDisclaimer, setShowDisclaimer] = useState(false);
 
+  const validation = useMemo(
+    () => evaluateTargetSelection(currentPosition, proposedTarget),
+    [currentPosition, proposedTarget]
+  );
+  const currentMeta = useMemo(() => getPositionMeta(currentPosition), [currentPosition]);
+  const targetMeta = useMemo(() => getPositionMeta(proposedTarget), [proposedTarget]);
+
+  useEffect(() => {
+    if (hasUserConfirmedRef.current) return;
+    setProposedTarget(defaultTarget);
+    setConfirmedTarget(defaultTarget);
+    setEffectiveTarget(defaultTarget);
+  }, [defaultTarget]);
+
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
-      if (!targetPosition) return;
+      if (!effectiveTarget) return;
       setLoading(true);
       setError("");
 
       try {
-        const response = await getReadiness({ targetPositionCode: targetPosition });
+        const response = await getReadiness({ targetPositionCode: effectiveTarget });
         if (cancelled) return;
         setReadiness(response?.data || null);
-        localStorage.setItem("readinessTargetPosition", targetPosition);
+
+        const serverPosition =
+          response?.data?.current_position?.code ||
+          response?.data?.teacher?.positionCode ||
+          response?.data?.positionCode ||
+          null;
+
+        if (serverPosition && serverPosition !== currentPosition) {
+          setCurrentPosition(serverPosition);
+          localStorage.setItem("currentPositionCode", serverPosition);
+        }
+
+        localStorage.setItem("readinessTargetPosition", effectiveTarget);
       } catch (err) {
         if (cancelled) return;
         const message = err?.response?.data?.message || "Failed to load readiness";
@@ -70,7 +114,7 @@ export default function ReadinessChecker() {
     return () => {
       cancelled = true;
     };
-  }, [targetPosition]);
+  }, [effectiveTarget]);
 
   const breakdown = useMemo(() => (Array.isArray(readiness?.breakdown) ? readiness.breakdown : []), [readiness]);
   const missingItems = useMemo(() => readiness?.missing || [], [readiness]);
@@ -81,7 +125,28 @@ export default function ReadinessChecker() {
   const readinessScore = readiness?.readiness_score != null ? Number(readiness.readiness_score) : 0;
   const readinessPercent = Math.max(0, Math.min(100, readinessScore));
   const chartData = [{ name: "Readiness", value: readinessPercent, fill: "#0fa3b1" }];
-  const targetLabel = readiness?.target_position?.label || getPositionLabel(targetPosition) || targetPosition || "--";
+  const targetLabel = readiness?.target_position?.label || getPositionLabel(effectiveTarget) || effectiveTarget || "--";
+
+  function handleConfirmTarget() {
+    if (!validation.isValid) {
+      toast.warn("Please address the target warnings before confirming.");
+      return;
+    }
+
+    setConfirmedTarget(proposedTarget);
+    setEffectiveTarget(proposedTarget);
+    localStorage.setItem("readinessTargetPosition", proposedTarget);
+    hasUserConfirmedRef.current = true;
+    toast.success("Target position updated.");
+  }
+
+  function handleResetTarget() {
+    setProposedTarget(defaultTarget);
+    setConfirmedTarget(defaultTarget);
+    setEffectiveTarget(defaultTarget);
+    localStorage.setItem("readinessTargetPosition", defaultTarget);
+    hasUserConfirmedRef.current = false;
+  }
 
   return (
     <div className="readiness-container">
@@ -130,23 +195,55 @@ export default function ReadinessChecker() {
 
         <div className="summary-card">
           <h3>Target Position</h3>
-          <select
-            value={targetPosition}
-            onChange={(e) => setTargetPosition(e.target.value)}
-            className="target-select"
-          >
-            {POSITION_TITLE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-          <p className="summary-subtext">Change the target to recalculate eligibility requirements and readiness.</p>
+          <div className="target-select-group">
+            <select
+              value={proposedTarget}
+              onChange={(e) => setProposedTarget(e.target.value)}
+              className="target-select"
+            >
+              {POSITION_TITLE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+
+            <div className="target-actions">
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={handleConfirmTarget}
+                disabled={!validation.isValid || proposedTarget === effectiveTarget}
+              >
+                Confirm target
+              </button>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={handleResetTarget}
+              >
+                Reset to default
+              </button>
+            </div>
+          </div>
+
+          <p className="summary-subtext">
+            Default target: {getPositionLabel(defaultTarget) || "--"}. Profile target is advisory only and does not affect application eligibility.
+          </p>
 
           <div className="pill-row">
-            <span className="pill pill-ghost">Target: {targetLabel}</span>
+            <span className="pill pill-ghost">Current: {currentMeta?.label || "--"}</span>
+            <span className="pill pill-ghost">Target: {targetMeta?.label || "--"}</span>
             <span className={`pill ${isQualified ? "pill-success" : "pill-warn"}`}>
               {isQualified ? "All requirements met" : "Requirements pending"}
             </span>
           </div>
+
+          {!validation.isValid && (
+            <ul className="warning-list">
+              {validation.messages.map((msg, idx) => (
+                <li key={idx} className="warning-text">{msg}</li>
+              ))}
+            </ul>
+          )}
 
           <h3>Eligibility Requirements</h3>
           {isQualified ? (

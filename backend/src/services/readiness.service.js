@@ -295,11 +295,14 @@ async function evaluateQualificationGates({ teacherId, targetPositionCode }) {
 
 async function evaluateReadiness({ teacherId, targetPositionCode }) {
   const gatePayload = await evaluateQualificationGates({ teacherId, targetPositionCode });
-  const { gateResults, qualificationStatus, positionGroup, targetPosition, requirements, metrics } = gatePayload;
+  const { teacher, gateResults, qualificationStatus, positionGroup, targetPosition, requirements, metrics } = gatePayload;
 
   const baseResponse = {
     qualification_status: qualificationStatus,
     target_position: targetPosition,
+    current_position: teacher
+      ? normalizePosition(teacher.positionCode, teacher.positionTitle || teacher.positionCode)
+      : null,
     position_group: positionGroup ? { key: positionGroup.key, label: positionGroup.label } : null,
     gates: gateResults,
     readiness_score: null,

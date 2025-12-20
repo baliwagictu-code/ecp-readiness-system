@@ -1,6 +1,7 @@
 import "./Announcements.css";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { EvidenceLinkButton, useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   listAnnouncementsForTeacher,
   applyToAnnouncement,
@@ -79,6 +80,7 @@ export default function Announcements() {
   const [filters, setFilters] = useState({ search: "", status: "active" });
   const [loading, setLoading] = useState(false);
   const [applyingId, setApplyingId] = useState(null);
+  const evidence = useEvidenceViewer();
 
   useEffect(() => {
     loadAnnouncements();
@@ -229,15 +231,14 @@ export default function Announcements() {
             >
               <header className="card-header">
                 <div>
-                  <h2>{position || "Opportunity"}</h2>
+                  <h2>{announcement.title || position || "Announcement"}</h2>
                   <p className="card-meta">
-                    Level: <strong>{level}</strong> • School: <strong>{announcement.school || "--"}</strong>
+                    Position: <strong>{position || "--"}</strong> • Level: <strong>{level}</strong> • School: <strong>{announcement.school || "--"}</strong>
                   </p>
                 </div>
                 <span className={statusBadgeClass(announcement.status)}>{announcement.status?.toUpperCase()}</span>
               </header>
 
-              {announcement.title && <p className="card-title">{announcement.title}</p>}
               {announcement.description && <p className="card-description">{announcement.description}</p>}
 
               <div className="card-details">
@@ -267,9 +268,12 @@ export default function Announcements() {
                 </button>
 
                 {attachmentUrl ? (
-                  <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" className="outline-btn">
-                    View Attachment
-                  </a>
+                  <EvidenceLinkButton
+                    href={attachmentUrl}
+                    onOpen={evidence.openEvidence}
+                    label="View Attachment"
+                    className="outline-btn"
+                  />
                 ) : (
                   <span className="attachment-placeholder">No attachment</span>
                 )}
@@ -314,6 +318,7 @@ export default function Announcements() {
           );
         })}
       </div>
+      {evidence.modal}
     </div>
   );
 }

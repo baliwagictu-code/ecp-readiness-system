@@ -87,12 +87,19 @@
   box-shadow: 0 12px 32px rgba(30, 76, 138, 0.12);
 }
 
+.teacher-announcement-card.status-open {
+  border-color: #22c55e;
+  background: #fff;
+}
+
 .teacher-announcement-card.status-closed {
-  opacity: 0.9;
+  border-color: #ef4444;
+  background: #fff;
 }
 
 .teacher-announcement-card.status-archived {
-  opacity: 0.8;
+  border-color: #cbd5e1;
+  background: #fff;
 }
 
 .card-header {
@@ -105,7 +112,8 @@
 .card-header h2 {
   margin: 0;
   font-size: 20px;
-  color: #1f2937;
+  color: #0f172a;
+  font-weight: 700;
 }
 
 .card-meta {
@@ -118,7 +126,7 @@
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  color: #1e40af;
+  color: #0f172a;
 }
 
 .card-description {

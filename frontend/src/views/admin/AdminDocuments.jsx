@@ -30,14 +30,7 @@ import {
   removeDocumentAssignment,
   listDocumentActionLogs
 } from "../../services/documentAssignmentsApi";
-import {
-  createIER,
-  listIER,
-  setIERRemark
-} from "../../services/ierApi";
 import { listTeachers as listTeachersApi } from "../../services/adminTeacherApi";
-import { POSITION_TITLE_OPTIONS } from "../../constants/positionTitles";
-import { GRADE_LEVEL_OPTIONS, getGradeLevelLabel } from "../../constants/gradeLevels";
 import { getPositionLabel } from "../../constants/positionTitles";
 
 const SECTION_FILTERS = [
@@ -189,12 +182,6 @@ function teacherDisplay(teacher) {
   return teacher.name || teacher.email || `Teacher ${teacher.teacherId || ""}`;
 }
 
-const ELIGIBILITY_PRIORITY = {
-  "RA 1080": 1,
-  LET: 2,
-  PBET: 3
-};
-
 const METRIC_GROUPS = [
   {
     type: "COI",
@@ -239,28 +226,25 @@ const METRIC_FIELD_LIST = METRIC_GROUPS.flatMap((group) => group.fields.map((fie
 function buildMetricHighlights(record) {
   if (!record) return [];
 
-  const highlights = [];
+  const groupedByRating = {};
 
   METRIC_GROUPS.forEach(({ type, rating, fields }) => {
     fields.forEach(({ label, recordKey }) => {
-      const rawValue = record?.[recordKey];
-      const numeric = Number(rawValue);
-      if (!Number.isNaN(numeric) && numeric > 0) {
-        highlights.push(`${numeric} ${label} ${type}s at ${rating}`);
-      }
+      const numeric = Number(record?.[recordKey]);
+      if (Number.isNaN(numeric) || numeric <= 0) return;
+      if (!groupedByRating[rating]) groupedByRating[rating] = {};
+      if (!groupedByRating[rating][type]) groupedByRating[rating][type] = [];
+      groupedByRating[rating][type].push(`${numeric} ${label}`);
     });
   });
 
-  return highlights;
-}
-
-function formatMetricSummary(highlights) {
-  if (!highlights.length) return "";
-  if (highlights.length === 1) return highlights[0];
-  if (highlights.length === 2) return `${highlights[0]} and ${highlights[1]}`;
-  const head = highlights.slice(0, -1).join("; ");
-  const tail = highlights[highlights.length - 1];
-  return `${head}; and ${tail}`;
+  return Object.entries(groupedByRating).map(([rating, typeMap]) => {
+    const typeSummaries = Object.entries(typeMap).map(([type, entries]) => `${type}: ${entries.join(", ")}`);
+    return {
+      rating,
+      summary: typeSummaries.join(" • ")
+    };
+  });
 }
 
 function recordToMetricsForm(record) {
@@ -290,17 +274,6 @@ function formToMetricsPayload(form) {
   return payload;
 }
 
-function sortEligibilityByPriority(records = []) {
-  return [...records].sort((a, b) => {
-    const priorityA = ELIGIBILITY_PRIORITY[a.eligibilityType] || 99;
-    const priorityB = ELIGIBILITY_PRIORITY[b.eligibilityType] || 99;
-    if (priorityA === priorityB) {
-      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-    }
-    return priorityA - priorityB;
-  });
-}
-
 export default function AdminDocuments() {
   const [teachers, setTeachers] = useState([]);
   const [expanded, setExpanded] = useState({});
@@ -314,10 +287,6 @@ export default function AdminDocuments() {
   const [assignmentModal, setAssignmentModal] = useState(null);
   const [assignmentActionLoading, setAssignmentActionLoading] = useState(false);
   const [logsModal, setLogsModal] = useState(null);
-  const [ierEntries, setIEREntries] = useState([]);
-  const [ierModal, setIERModal] = useState(null);
-  const [ierSubmitting, setIERSubmitting] = useState(false);
-  const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
   const [metricsModal, setMetricsModal] = useState(null);
   const [metricsSubmitting, setMetricsSubmitting] = useState(false);
   const evidence = useEvidenceViewer();
@@ -363,7 +332,6 @@ export default function AdminDocuments() {
         achievementRes,
         assignmentRes,
         assessorsRes,
-        ierRes,
         teacherDirectoryRes
       ] = await Promise.all([
         adminListEducation(),
@@ -374,7 +342,6 @@ export default function AdminDocuments() {
         adminListAchievements({ status: "Pending,Returned,Rejected,Approved" }),
         listDocumentAssignments(),
         axios.get("/api/admin/assessors", headers),
-        listIER({ view: "summary" }),
         listTeachersApi()
       ]);
 
@@ -386,7 +353,6 @@ export default function AdminDocuments() {
       const achievements = Array.isArray(achievementRes.data) ? achievementRes.data : [];
       const assignments = Array.isArray(assignmentRes.data) ? assignmentRes.data : [];
       const assessorList = Array.isArray(assessorsRes.data) ? [...assessorsRes.data] : [];
-      const ierData = Array.isArray(ierRes.data) ? ierRes.data : [];
       const teacherDirectory = Array.isArray(teacherDirectoryRes.data)
         ? teacherDirectoryRes.data.reduce((acc, t) => {
             acc[t.id] = t;
@@ -400,13 +366,6 @@ export default function AdminDocuments() {
       });
 
       setAssessors(assessorList);
-      setIEREntries(ierData);
-
-      const ierLookup = ierData.reduce((acc, entry) => {
-        if (!entry || !entry.teacherId) return acc;
-        acc[entry.teacherId] = entry;
-        return acc;
-      }, {});
 
       const grouped = {};
 
@@ -530,7 +489,6 @@ export default function AdminDocuments() {
         );
 
         teacher.assignment = assignmentMap[teacher.teacherId] || null;
-        teacher.ier = ierLookup[teacher.teacherId] || null;
 
         return teacher;
       });
@@ -716,147 +674,6 @@ export default function AdminDocuments() {
     } catch (error) {
       console.error(error);
       toast.error("Failed to update eligibility record");
-    }
-  }
-
-  function openIERModal({
-    teacher,
-    approvedEducation,
-    approvedTraining,
-    approvedExperience,
-    approvedEligibility,
-    trainingHoursTotal,
-    experienceYearsTotal
-  }) {
-    if (!teacher || !teacher.teacherId) return;
-
-    if (!approvedEducation.length || !approvedTraining.length || !approvedExperience.length || !approvedEligibility.length) {
-      toast.info("Complete approved education, training, experience, and eligibility records before creating an IER.");
-      return;
-    }
-
-    const sortedEligibility = sortEligibilityByPriority(approvedEligibility);
-    const currentYear = new Date().getFullYear();
-
-    setIERModal({
-      teacher,
-      options: {
-        education: approvedEducation,
-        training: approvedTraining,
-        experience: approvedExperience,
-        eligibility: sortedEligibility
-      },
-      totals: {
-        trainingHours: trainingHoursTotal,
-        experienceYears: Number(experienceYearsTotal.toFixed(2))
-      },
-      form: {
-        gradeLevelCode: "",
-        targetPositionCode: "",
-        applicationYear: currentYear,
-        educationId: approvedEducation[0]?.id || "",
-        trainingId: approvedTraining[0]?.id || "",
-        experienceId: approvedExperience[0]?.id || "",
-        eligibilityId: sortedEligibility[0]?.id || ""
-      }
-    });
-  }
-
-  function closeIERModal() {
-    setIERModal(null);
-    setIERSubmitting(false);
-  }
-
-  function handleIERFormChange(field, value) {
-    setIERModal((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        form: {
-          ...prev.form,
-          [field]: value
-        }
-      };
-    });
-  }
-
-  async function handleCreateIER() {
-    if (!ierModal) return;
-    const {
-      teacher,
-      form: { gradeLevelCode, targetPositionCode, applicationYear, educationId, trainingId, experienceId, eligibilityId }
-    } = ierModal;
-
-    if (!educationId || !trainingId || !experienceId || !eligibilityId) {
-      toast.error("Please select the records to display in the IER.");
-      return;
-    }
-
-    const numericYear = Number(applicationYear);
-    if (!numericYear || Number.isNaN(numericYear)) {
-      toast.error("Application year must be a valid number.");
-      return;
-    }
-
-    if (!gradeLevelCode) {
-      toast.error("Select the teacher's grade level.");
-      return;
-    }
-
-    if (!targetPositionCode) {
-      toast.error("Select the teacher's target position.");
-      return;
-    }
-
-    setIERSubmitting(true);
-    try {
-      const gradeLevelLabel = getGradeLevelLabel(gradeLevelCode) || null;
-      await createIER({
-        teacherId: teacher.teacherId,
-        gradeLevel: gradeLevelLabel,
-        gradeLevelCode,
-        targetPositionCode,
-        applicationYear: numericYear,
-        educationId,
-        trainingId,
-        experienceId,
-        eligibilityId
-      });
-      toast.success("Teacher added to IER");
-      closeIERModal();
-      await loadDocuments({ preserveScroll: true });
-    } catch (error) {
-      console.error("create IER", error);
-      const message = error?.response?.data?.message || "Failed to create IER entry";
-      toast.error(message);
-      setIERSubmitting(false);
-    }
-  }
-
-  async function handleIERRemark(entry, status) {
-    if (!entry || !status) return;
-    if (remarkUpdatingId) {
-      return;
-    }
-
-    let note = null;
-    if (status !== "pending") {
-      const input = window.prompt(`Add a note for marking as ${status.toUpperCase()} (optional):`);
-      note = input ? input.trim() : null;
-    }
-
-    setRemarkUpdatingId(entry.id);
-
-    try {
-      await setIERRemark(entry.id, { status, note });
-      toast.success(`Remark updated to ${status.toUpperCase()}`);
-      await loadDocuments({ preserveScroll: true });
-    } catch (error) {
-      console.error("set IER remark", error);
-      const message = error?.response?.data?.message || "Failed to update remark";
-      toast.error(message);
-    } finally {
-      setRemarkUpdatingId(null);
     }
   }
 
@@ -1123,96 +940,6 @@ export default function AdminDocuments() {
             ? `Assigned to ${assignment.assessor?.email || `Assessor #${assignment.assessorId}`}`
             : "Not assigned";
           const assignmentState = assignment ? "assigned" : "unassigned";
-          const ierEntry = teacher.ier || null;
-          const approvedEducation = educationList.filter((record) => record.status === "Approved");
-          const approvedTraining = trainingList.filter((record) => record.status === "Approved");
-          const approvedExperience = experienceList.filter((record) => record.status === "Approved");
-          const approvedEligibility = eligibilityList.filter((record) => record.status === "Approved");
-          const trainingHoursTotal = sumApprovedTrainingHours(trainingList);
-          const experienceYearsTotal = sumApprovedExperienceYears(experienceList);
-          const requirementChecks = {
-            education: approvedEducation.length > 0,
-            training: approvedTraining.length > 0,
-            experience: approvedExperience.length > 0,
-            eligibility: approvedEligibility.length > 0
-          };
-          const missingRequirements = Object.entries(requirementChecks)
-            .filter(([, ready]) => !ready)
-            .map(([key]) => key);
-          const canCreateIER = !ierEntry && missingRequirements.length === 0;
-          const remarkBadge = ierEntry ? ierEntry.remarkStatus : null;
-          const trainingHoursSelectedRaw = ierEntry?.trainingHoursTotal ?? trainingHoursTotal;
-          const parsedTrainingHours = Number(trainingHoursSelectedRaw);
-          const trainingHoursSelected = Number.isFinite(parsedTrainingHours) ? parsedTrainingHours : trainingHoursTotal;
-          const experienceYearsSelectedRaw = ierEntry?.experienceYearsTotal ?? experienceYearsTotal;
-          const parsedExperienceYears = Number(experienceYearsSelectedRaw);
-          const experienceYearsSelected = Number.isFinite(parsedExperienceYears) ? parsedExperienceYears : experienceYearsTotal;
-          const latestApprovedIpcrf = ipcrfList.find((record) => (record.status || "").toLowerCase() === "approved");
-          const performanceStatus = ierEntry?.performanceStatus || derivePerformanceStatus(latestApprovedIpcrf?.rating);
-          const performanceRating = latestApprovedIpcrf?.rating != null ? formatRating(latestApprovedIpcrf.rating) : null;
-          const performanceYear = latestApprovedIpcrf?.year;
-          const readinessItems = [
-            {
-              key: "education",
-              label: "Education",
-              ready: requirementChecks.education,
-              value: approvedEducation.length ? `${approvedEducation.length} approved` : "Awaiting approval"
-            },
-            {
-              key: "training",
-              label: "Training",
-              ready: requirementChecks.training,
-              value: `${approvedTraining.length} approved`,
-              extra: `${trainingHoursSelected} hr${Number(trainingHoursSelected) === 1 ? "" : "s"}`
-            },
-            {
-              key: "experience",
-              label: "Experience",
-              ready: requirementChecks.experience,
-              value: `${approvedExperience.length} approved`,
-              extra: `${experienceYearsSelected.toFixed(2)} yrs`
-            },
-            {
-              key: "eligibility",
-              label: "Eligibility",
-              ready: requirementChecks.eligibility,
-              value: approvedEligibility.length ? `${approvedEligibility.length} approved` : "Awaiting approval"
-            },
-            {
-              key: "performance",
-              label: "Performance",
-              ready: performanceStatus && performanceStatus !== "Not evaluated",
-              value: performanceStatus || "Not evaluated",
-              extra: performanceRating ? `${performanceRating}${performanceYear ? ` • SY ${performanceYear}` : ""}` : null
-            }
-          ];
-          const selectedRecords = ierEntry
-            ? [
-                {
-                  key: "education",
-                  label: "Education",
-                  value: formatSelectedEducation(ierEntry.selectedEducation)
-                },
-                {
-                  key: "training",
-                  label: "Training",
-                  value: formatSelectedTraining(ierEntry.selectedTraining)
-                },
-                {
-                  key: "experience",
-                  label: "Experience",
-                  value: formatSelectedExperience(ierEntry.selectedExperience)
-                },
-                {
-                  key: "eligibility",
-                  label: "Eligibility",
-                  value: formatSelectedEligibility(ierEntry.selectedEligibility)
-                }
-              ].filter((record) => Boolean(record.value))
-            : [];
-          const remarkDetails = ierEntry?.remarkNote
-            ? `${ierEntry.remarkAuthor?.email || "Admin"}${ierEntry.remarkedAt ? ` • ${formatDateTime(ierEntry.remarkedAt)}` : ""}: ${ierEntry.remarkNote}`
-            : null;
 
           return (
             <div key={teacher.teacherId} className="teacher-collapse-card">
@@ -1251,137 +978,6 @@ export default function AdminDocuments() {
 
               {expanded[teacher.teacherId] && (
                 <div className="teacher-body">
-                  <div className="ier-summary-card">
-                    <div className="ier-summary-header">
-                      <div>
-                        <h4>Initial Evaluation Result</h4>
-                        {ierEntry ? (
-                          <p className="ier-summary-subtitle">
-                            Application Code: <strong>{ierEntry.applicationCode}</strong>
-                          </p>
-                        ) : (
-                          <p className="ier-summary-subtitle">Teacher is not yet listed in the IER.</p>
-                        )}
-                      </div>
-                      <div className={`ier-status-badge status-${(remarkBadge || "pending").toLowerCase()}`}>
-                        {ierEntry ? remarkBadge?.toUpperCase() : "NOT LISTED"}
-                      </div>
-                    </div>
-                    {ierEntry ? (
-                      <div className="ier-meta-row">
-                        <span className="ier-meta-chip">Position: {ierEntry.targetPosition || "--"}</span>
-                        <span className="ier-meta-chip">Level: {ierEntry.gradeLevel || ierEntry.gradeLevelCode || "--"}</span>
-                        <span className="ier-meta-chip">SY: {ierEntry.applicationYear || "--"}</span>
-                        <span className="ier-meta-chip">Sequence: {ierEntry.sequenceNumber || "--"}</span>
-                      </div>
-                    ) : (
-                      <div className="ier-meta-row">
-                        <span className="ier-meta-chip muted">Approve all requirements to enable IER creation.</span>
-                      </div>
-                    )}
-                    <div className="ier-summary-grid">
-                      {readinessItems.map((item) => (
-                        <div key={item.key} className={`ier-summary-item ${item.ready ? "ready" : "missing"}`}>
-                          <span className="ier-summary-label">{item.label}</span>
-                          <span className="ier-summary-value">{item.value}</span>
-                          {item.extra && <span className="ier-summary-extra">{item.extra}</span>}
-                          <span className={`ier-readiness-pill ${item.ready ? "ready" : "missing"}`}>
-                            {item.ready ? "Ready" : "Missing"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="ier-summary-actions">
-                      <button
-                        type="button"
-                        className="primary-btn"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          if (missingRequirements.length) {
-                            toast.info(`Cannot create IER yet. Missing: ${missingRequirements.join(", ")}`);
-                            return;
-                          }
-                          openIERModal({
-                            teacher,
-                            approvedEducation,
-                            approvedTraining,
-                            approvedExperience,
-                            approvedEligibility,
-                            trainingHoursTotal,
-                            experienceYearsTotal
-                          });
-                        }}
-                        disabled={!canCreateIER}
-                      >
-                        {ierEntry ? "Already in IER" : "Create IER"}
-                      </button>
-                      {ierEntry && (
-                        <div className="ier-remark-actions">
-                          <span className="ier-remark-label">Remark:</span>
-                          <button
-                            type="button"
-                            className="outline-btn"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handleIERRemark(ierEntry, "qualified");
-                            }}
-                            disabled={remarkUpdatingId === ierEntry.id}
-                          >
-                            Mark Qualified
-                          </button>
-                          <button
-                            type="button"
-                            className="outline-btn danger"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handleIERRemark(ierEntry, "disqualified");
-                            }}
-                            disabled={remarkUpdatingId === ierEntry.id}
-                          >
-                            Mark Disqualified
-                          </button>
-                          <button
-                            type="button"
-                            className="outline-btn subtle"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handleIERRemark(ierEntry, "pending");
-                            }}
-                            disabled={remarkUpdatingId === ierEntry.id}
-                          >
-                            Clear Remark
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                    {remarkDetails && (
-                      <p className="ier-remark-note">{remarkDetails}</p>
-                    )}
-                    {!ierEntry && missingRequirements.length > 0 && (
-                      <div className="ier-requirements-hint">
-                        <span>Pending requirements:</span>
-                        <ul>
-                          {missingRequirements.map((item) => {
-                            const match = readinessItems.find((entry) => entry.key === item);
-                            return <li key={item}>{match ? match.label : item}</li>;
-                          })}
-                        </ul>
-                      </div>
-                    )}
-                    {ierEntry && selectedRecords.length > 0 && (
-                      <div className="ier-selected-records">
-                        <h5>Selected Records</h5>
-                        <div className="ier-selected-list">
-                          {selectedRecords.map((item) => (
-                            <div key={item.key} className="ier-selected-row">
-                              <span className="ier-selected-label">{item.label}</span>
-                              <span className="ier-selected-value">{item.value}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
                   {(() => {
                     const sections = [
                       {
@@ -1652,7 +1248,16 @@ export default function AdminDocuments() {
                                     <p className="doc-meta">Adjectival Rating: {adjective}</p>
                                     <p className="doc-meta">Performance Status: {statusLabel}</p>
                                     {metricHighlights.length > 0 && (
-                                      <p className="doc-meta metrics-summary">{formatMetricSummary(metricHighlights)}</p>
+                                      <div className="metrics-summary">
+                                        <p className="metrics-summary-label">Metrics</p>
+                                        <ul className="metrics-summary-list">
+                                          {metricHighlights.map((entry) => (
+                                            <li key={entry.rating} className="metrics-summary-item">
+                                              <span className="metrics-summary-rating">{entry.rating}:</span> {entry.summary}
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      </div>
                                     )}
                                     {record.admin_notes && (
                                       <p className="admin-note-text">Admin notes: {record.admin_notes}</p>
@@ -1849,177 +1454,6 @@ export default function AdminDocuments() {
                 disabled={metricsSubmitting}
               >
                 {metricsSubmitting ? "Saving..." : "Save"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {ierModal && (
-        <div className="modal-backdrop" onClick={closeIERModal}>
-          <div
-            className="modal-content ier-modal"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="modal-header">
-              <h2>Create IER Entry</h2>
-              <button
-                type="button"
-                className="modal-close"
-                onClick={closeIERModal}
-                disabled={ierSubmitting}
-              >
-                ×
-              </button>
-            </div>
-            <div className="modal-body">
-              <p className="modal-description">
-                Teacher: <strong>{teacherDisplay(ierModal.teacher)}</strong>
-              </p>
-
-              <div className="ier-modal-grid">
-                <label className="modal-label">
-                  Grade Level
-                  <select
-                    className="modal-select"
-                    value={ierModal.form.gradeLevelCode}
-                    onChange={(event) => handleIERFormChange("gradeLevelCode", event.target.value)}
-                    disabled={ierSubmitting}
-                  >
-                    <option value="">Select grade level</option>
-                    {GRADE_LEVEL_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="modal-label">
-                  Target Position
-                  <select
-                    className="modal-select"
-                    value={ierModal.form.targetPositionCode}
-                    onChange={(event) => handleIERFormChange("targetPositionCode", event.target.value)}
-                    disabled={ierSubmitting}
-                  >
-                    <option value="">Select target position</option>
-                    {POSITION_TITLE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="modal-label">
-                  Application Year
-                  <input
-                    type="number"
-                    className="modal-input"
-                    value={ierModal.form.applicationYear}
-                    onChange={(event) => handleIERFormChange("applicationYear", event.target.value)}
-                    disabled={ierSubmitting}
-                  />
-                </label>
-              </div>
-
-              <hr className="modal-divider" />
-
-              <label className="modal-label">
-                Education to Display
-                <select
-                  className="modal-select"
-                  value={ierModal.form.educationId}
-                  onChange={(event) => handleIERFormChange("educationId", Number(event.target.value))}
-                  disabled={ierSubmitting}
-                >
-                  {ierModal.options.education.map((record) => (
-                    <option key={record.id} value={record.id}>
-                      {record.level} — {record.degreeTitle} ({record.school})
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="modal-label">
-                Training to Display
-                <select
-                  className="modal-select"
-                  value={ierModal.form.trainingId}
-                  onChange={(event) => handleIERFormChange("trainingId", Number(event.target.value))}
-                  disabled={ierSubmitting}
-                >
-                  {ierModal.options.training.map((record) => (
-                    <option key={record.id} value={record.id}>
-                      {record.title} • {record.hours} hrs ({formatDate(record.startDate)} - {formatDate(record.endDate)})
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="modal-label">
-                Experience to Display
-                <select
-                  className="modal-select"
-                  value={ierModal.form.experienceId}
-                  onChange={(event) => handleIERFormChange("experienceId", Number(event.target.value))}
-                  disabled={ierSubmitting}
-                >
-                  {ierModal.options.experience.map((record) => {
-                    const years = calculateExperienceYears(record).toFixed(2);
-                    return (
-                      <option key={record.id} value={record.id}>
-                        {record.positionTitle} • {record.employerName} ({years} yrs)
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-
-              <label className="modal-label">
-                Eligibility to Display
-                <select
-                  className="modal-select"
-                  value={ierModal.form.eligibilityId}
-                  onChange={(event) => handleIERFormChange("eligibilityId", Number(event.target.value))}
-                  disabled={ierSubmitting}
-                >
-                  {ierModal.options.eligibility.map((record) => (
-                    <option key={record.id} value={record.id}>
-                      {record.eligibilityType} • {record.examinationDate ? formatDate(record.examinationDate) : "Date n/a"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="ier-modal-totals">
-                <div>
-                  <span className="ier-total-label">Total Approved Training Hours</span>
-                  <strong>{ierModal.totals.trainingHours}</strong>
-                </div>
-                <div>
-                  <span className="ier-total-label">Total Approved Experience Years</span>
-                  <strong>{ierModal.totals.experienceYears.toFixed(2)}</strong>
-                </div>
-              </div>
-
-              <p className="modal-helper">Application code will be generated automatically based on the selected fields.</p>
-            </div>
-            <div className="modal-footer">
-              <button
-                type="button"
-                className="modal-secondary-btn"
-                onClick={closeIERModal}
-                disabled={ierSubmitting}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="modal-primary-btn"
-                onClick={handleCreateIER}
-                disabled={ierSubmitting}
-              >
-                {ierSubmitting ? "Creating..." : "Create IER"}
               </button>
             </div>
           </div>

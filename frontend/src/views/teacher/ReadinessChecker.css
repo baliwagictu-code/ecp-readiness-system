@@ -383,6 +383,18 @@
   font-weight: 600;
 }
 
+.warning-list {
+  list-style: disc;
+  list-style-position: outside;
+  padding-left: 18px;
+  margin: 8px 0 18px;
+}
+
+.warning-list li {
+  line-height: 1.5;
+  margin: 4px 0;
+}
+
 .error-text {
   color: #b00020;
   margin-top: 6px;

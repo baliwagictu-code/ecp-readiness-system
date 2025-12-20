@@ -1,6 +1,7 @@
 import "./AdminAnnouncements.css";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { EvidenceLinkButton, useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   listAnnouncementsAdmin,
   createAnnouncement,
@@ -48,6 +49,7 @@ export default function AdminAnnouncements() {
   const [filters, setFilters] = useState({ search: "", status: "all" });
   const [modal, setModal] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const evidence = useEvidenceViewer();
 
   useEffect(() => {
     loadAnnouncements();
@@ -153,6 +155,11 @@ export default function AdminAnnouncements() {
       hasApplications
     } = modal;
 
+    if (!form.title.trim()) {
+      toast.error("Provide a title for this announcement.");
+      return;
+    }
+
     if (!form.positionCode) {
       toast.error("Select the position being offered.");
       return;
@@ -236,7 +243,7 @@ export default function AdminAnnouncements() {
         <input
           type="text"
           className="filter-input"
-          placeholder="Search by school, position, or description"
+          placeholder="Search by title, school, position, or description"
           value={filters.search}
           onChange={(event) => updateFilter("search", event.target.value)}
         />
@@ -266,7 +273,10 @@ export default function AdminAnnouncements() {
             <article key={announcement.id} className={`announcement-card ${announcement.status}`}>
               <header className="announcement-card-header">
                 <div>
-                  <h2>{position || announcement.positionCode}</h2>
+                  <h2>{announcement.title || position || announcement.positionCode}</h2>
+                  {(position || announcement.positionCode) && (
+                    <p className="announcement-subtitle">{position || announcement.positionCode}</p>
+                  )}
                   <p className="announcement-meta">
                     Level: <strong>{announcement.gradeLevelCode}</strong> • School: <strong>{announcement.school || "--"}</strong>
                   </p>
@@ -300,10 +310,25 @@ export default function AdminAnnouncements() {
                   <span className="detail-label">Applications</span>
                   <span className="detail-value">{announcement.applicationCount || 0}</span>
                 </div>
+                <div>
+                  <span className="detail-label">Status</span>
+                  <span className="detail-value">{announcement.status || "--"}</span>
+                </div>
+                <div>
+                  <span className="detail-label">Posted</span>
+                  <span className="detail-value">{formatDate(announcement.createdAt)}</span>
+                </div>
+                <div>
+                  <span className="detail-label">Updated</span>
+                  <span className="detail-value">{formatDate(announcement.updatedAt)}</span>
+                </div>
               </div>
 
               {announcement.description && (
-                <p className="announcement-description">{announcement.description}</p>
+                <div className="announcement-description-block">
+                  <span className="detail-label">Description</span>
+                  <p className="announcement-description">{announcement.description}</p>
+                </div>
               )}
 
               <footer className="announcement-footer">
@@ -317,7 +342,11 @@ export default function AdminAnnouncements() {
                 </div>
                 <div className="announcement-links">
                   {attachmentUrl ? (
-                    <a href={attachmentUrl} target="_blank" rel="noopener noreferrer">View Attachment</a>
+                    <EvidenceLinkButton
+                      href={attachmentUrl}
+                      onOpen={evidence.openEvidence}
+                      label="View Attachment"
+                    />
                   ) : (
                     <span className="detail-value">No Attachment</span>
                   )}
@@ -350,11 +379,12 @@ export default function AdminAnnouncements() {
 
             <form className="announcement-form" onSubmit={handleSubmit}>
               <label className="form-field">
-                <span>Title (optional)</span>
+                <span>Title</span>
                 <input
                   type="text"
                   value={modal.form.title}
                   onChange={(event) => handleFormChange("title", event.target.value)}
+                  required
                 />
               </label>
 
@@ -432,7 +462,16 @@ export default function AdminAnnouncements() {
                   onChange={(event) => handleFormChange("attachment", event.target.files?.[0] || null)}
                 />
                 {modal.currentAttachment && !modal.form.attachment && (
-                  <small className="attachment-note">Current: <a href={`${API_ROOT}/uploads/${modal.currentAttachment}`} target="_blank" rel="noopener noreferrer">View existing file</a></small>
+                  <small className="attachment-note">
+                    Current: {" "}
+                    <button
+                      type="button"
+                      className="attachment-link-btn"
+                      onClick={() => evidence.openEvidence(`${API_ROOT}/uploads/${modal.currentAttachment}`)}
+                    >
+                      View existing file
+                    </button>
+                  </small>
                 )}
                 {modal.mode === "edit" && modal.currentAttachment && (
                   <label className="checkbox-inline">
@@ -470,6 +509,7 @@ export default function AdminAnnouncements() {
           </div>
         </div>
       )}
+      {evidence.modal}
     </div>
   );
 }

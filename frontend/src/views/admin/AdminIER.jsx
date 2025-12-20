@@ -9,7 +9,6 @@ import {
   setIERRemark
 } from "../../services/ierApi";
 import {
-  POSITION_TITLES,
   getPositionCodeFromLabel,
   getPositionLabel
 } from "../../constants/positionTitles";
@@ -42,7 +41,39 @@ const REMARK_LABELS = {
   disqualified: "Disqualified"
 };
 
-const UNSPECIFIED_POSITION = "__UNSPECIFIED__";
+function formatApplicantName(teacher) {
+  if (!teacher) return "--";
+  if (teacher.fullName) return teacher.fullName;
+  const parts = [teacher.firstName, teacher.middleName, teacher.lastName].filter(Boolean);
+  if (parts.length) return parts.join(" ");
+  return teacher.email || "--";
+}
+
+function derivePerformanceLabel(statusText) {
+  if (!statusText) return "Not evaluated";
+  const lower = statusText.toLowerCase();
+  if (lower.includes("not evaluated")) return "Not evaluated";
+  if (lower.includes("met")) return "Met";
+  const match = statusText.match(/([0-9]+(?:\.[0-9]+)?)/);
+  if (match) {
+    const rating = Number(match[1]);
+    if (Number.isFinite(rating)) {
+      return rating >= 2.5 ? "Met" : "Did not Meet";
+    }
+  }
+  return "Did not Meet";
+}
+
+function calculateExperienceYears(record) {
+  if (!record || !record.startDate) return 0;
+  const start = new Date(record.startDate);
+  const rawEnd = record.isCurrent ? new Date() : record.endDate ? new Date(record.endDate) : null;
+  if (Number.isNaN(start.getTime())) return 0;
+  const endValid = rawEnd && !Number.isNaN(rawEnd.getTime()) ? rawEnd : new Date();
+  if (endValid < start) return 0;
+  const diffMs = endValid.getTime() - start.getTime();
+  return diffMs / (1000 * 60 * 60 * 24 * 365.25);
+}
 
 export default function AdminIER() {
   const [entries, setEntries] = useState([]);
@@ -50,7 +81,7 @@ export default function AdminIER() {
   const [filters, setFilters] = useState({
     search: "",
     status: "all",
-    position: "all",
+    announcement: "all",
     year: "all"
   });
   const [detailModal, setDetailModal] = useState(null);
@@ -82,6 +113,12 @@ export default function AdminIER() {
     return entry.targetPosition || "Unspecified Position";
   }
 
+  function getAnnouncementDisplay(entry) {
+    if (!entry) return "No announcement title";
+    const title = (entry.announcementTitle || entry.announcement?.title || "").trim();
+    return title || "No announcement title";
+  }
+
   useEffect(() => {
     loadEntries();
   }, []);
@@ -102,25 +139,18 @@ export default function AdminIER() {
     }
   }
 
-  const positionFilterOptions = useMemo(() => {
-    let hasUnspecified = false;
+  const announcementFilterOptions = useMemo(() => {
+    const labels = new Set();
     entries.forEach((entry) => {
-      const code = entry.targetPositionCode || getPositionCodeFromLabel(entry.targetPosition);
-      if (!code) {
-        hasUnspecified = true;
+      const title = (entry.announcementTitle || entry.announcement?.title || "").trim();
+      if (title) {
+        labels.add(title);
       }
     });
 
-    const options = POSITION_TITLES.map(({ code, label }) => ({
-      value: code,
-      label: `${label} (${code})`
-    }));
-
-    if (hasUnspecified) {
-      options.push({ value: UNSPECIFIED_POSITION, label: "Unspecified Position" });
-    }
-
-    return options;
+    return Array.from(labels)
+      .sort((a, b) => a.localeCompare(b))
+      .map((title) => ({ value: title, label: title }));
   }, [entries]);
 
   const years = useMemo(() => {
@@ -140,13 +170,9 @@ export default function AdminIER() {
         return false;
       }
 
-      if (filters.position !== "all") {
-        const entryCode = entry.targetPositionCode || getPositionCodeFromLabel(entry.targetPosition);
-        if (filters.position === UNSPECIFIED_POSITION) {
-          if (entryCode) {
-            return false;
-          }
-        } else if (entryCode !== filters.position) {
+      if (filters.announcement !== "all") {
+        const announcementTitle = (entry.announcementTitle || entry.announcement?.title || "").trim();
+        if (announcementTitle !== filters.announcement) {
           return false;
         }
       }
@@ -166,7 +192,9 @@ export default function AdminIER() {
         entry.gradeLevel,
         entry.targetPosition,
         entry.targetPositionCode,
-        entry.teacher?.email
+        entry.teacher?.email,
+        entry.announcementTitle,
+        entry.announcement?.title
       ]
         .filter(Boolean)
         .join(" ")
@@ -179,7 +207,7 @@ export default function AdminIER() {
   const groupedEntries = useMemo(() => {
     const map = new Map();
     filteredEntries.forEach((entry) => {
-      const display = getTargetPositionDisplay(entry);
+      const display = getAnnouncementDisplay(entry);
 
       if (!map.has(display)) {
         map.set(display, []);
@@ -282,18 +310,18 @@ export default function AdminIER() {
         <input
           type="text"
           className="ier-search"
-          placeholder="Search by email, code, or position"
+          placeholder="Search by email, code, or announcement"
           value={filters.search}
           onChange={(event) => updateFilter("search", event.target.value)}
         />
 
         <select
           className="ier-select"
-          value={filters.position}
-          onChange={(event) => updateFilter("position", event.target.value)}
+          value={filters.announcement}
+          onChange={(event) => updateFilter("announcement", event.target.value)}
         >
-          <option value="all">All Positions</option>
-          {positionFilterOptions.map((option) => (
+          <option value="all">All Announcements</option>
+          {announcementFilterOptions.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
@@ -328,16 +356,6 @@ export default function AdminIER() {
         </div>
       </div>
 
-      <div className="ier-summary">
-        {loading ? (
-          <p>Loading IER entries...</p>
-        ) : entriesCount === 0 ? (
-          <p>No teachers are currently listed in the IER.</p>
-        ) : (
-          <p>{entriesCount} teacher{entriesCount === 1 ? "" : "s"} match the selected filters.</p>
-        )}
-      </div>
-
       {!loading && groupedEntries.map(({ display, items }) => (
         <section key={display} className="ier-section">
           <header className="ier-section-header">
@@ -350,11 +368,10 @@ export default function AdminIER() {
               <thead>
                 <tr>
                   <th>Application Code</th>
-                  <th>Teacher</th>
-                  <th>Grade Level</th>
+                  <th>Name of Applicant</th>
                   <th>Education</th>
-                  <th>Training</th>
-                  <th>Experience</th>
+                  <th>Training (Title / Hours)</th>
+                  <th>Experience (Details / Years)</th>
                   <th>Eligibility</th>
                   <th>Performance</th>
                   <th>Remark</th>
@@ -379,21 +396,24 @@ export default function AdminIER() {
                     <tr key={entry.id}>
                       <td>{entry.applicationCode}</td>
                       <td>
-                        <div className="ier-cell-strong">{entry.teacher?.email || "--"}</div>
-                        <small>ID: {entry.teacherId}</small>
+                        <div className="ier-cell-strong">{formatApplicantName(entry.teacher)}</div>
+                        <small>{entry.teacher?.email || `ID: ${entry.teacherId}`}</small>
                       </td>
-                      <td>{formatGradeLevel(entry.gradeLevel, entry.gradeLevelCode)}</td>
                       <td>{educationSummary}</td>
                       <td>
                         <div className="ier-cell-strong">{trainingSummary}</div>
-                        <small>{entry.trainingHoursTotal} hrs total</small>
+                        {entry.selectedTraining?.hours != null && (
+                          <small>{Number(entry.selectedTraining.hours)} hrs</small>
+                        )}
                       </td>
                       <td>
                         <div className="ier-cell-strong">{experienceSummary}</div>
-                        <small>{Number(entry.experienceYearsTotal || 0).toFixed(2)} yrs</small>
+                        {entry.selectedExperience && (
+                          <small>{calculateExperienceYears(entry.selectedExperience).toFixed(2)} yrs</small>
+                        )}
                       </td>
                       <td>{eligibilitySummary}</td>
-                      <td>{entry.performanceStatus || "Not evaluated"}</td>
+                      <td>{derivePerformanceLabel(entry.performanceStatus)}</td>
                       <td>
                         <span className={`ier-remark-badge status-${remarkStatus}`}>
                           {REMARK_LABELS[remarkStatus] || remarkStatus}
@@ -479,8 +499,12 @@ export default function AdminIER() {
                       <strong>{detailModal.data.entry.applicationCode}</strong>
                     </div>
                     <div>
+                      <span className="ier-detail-label">Announcement</span>
+                      <strong>{getAnnouncementDisplay(detailModal.data.entry)}</strong>
+                    </div>
+                    <div>
                       <span className="ier-detail-label">Teacher</span>
-                      <strong>{detailModal.data.entry.teacher?.email || "--"}</strong>
+                      <strong>{formatApplicantName(detailModal.data.entry.teacher)}</strong>
                     </div>
                     <div>
                       <span className="ier-detail-label">Grade Level</span>

@@ -42,8 +42,7 @@ module.exports = (sequelize, DataTypes) => {
     {
       teacherId: {
         type: DataTypes.INTEGER,
-        allowNull: false,
-        unique: true
+        allowNull: false
       },
       applicationCode: {
         type: DataTypes.STRING,

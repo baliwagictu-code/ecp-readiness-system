@@ -19,7 +19,6 @@ import Achievements from "./views/teacher/Achievements";
 import AchievementDetails from "./views/teacher/AchievementDetails";
 import ReadinessChecker from "./views/teacher/ReadinessChecker";
 import Profile from "./views/teacher/Profile";
-import Documents from "./views/teacher/Documents";
 import TeacherIER from "./views/teacher/TeacherIER";
 import Education from "./views/teacher/Education";
 import Eligibility from "./views/teacher/Eligibility";
@@ -63,7 +62,6 @@ function App() {
               <Route path="/performance" element={<Performance />} />
               <Route path="/ipcrf" element={<Performance />} />
               <Route path="/readiness" element={<ReadinessChecker />} />
-              <Route path="/documents" element={<Documents />} />
               <Route path="/education" element={<Education />} />
               <Route path="/eligibility" element={<Eligibility />} />
               <Route path="/training" element={<Training />} />

@@ -23,8 +23,7 @@ const ipcrfData = [
 const quickActions = [
   { label: "Check readiness", to: "/readiness" },
   { label: "Upload IPCRF", to: "/ipcrf" },
-  { label: "Add achievement", to: "/achievements/add" },
-  { label: "Manage documents", to: "/documents" }
+  { label: "Add achievement", to: "/achievements/add" }
 ];
 
 function percent(value) {

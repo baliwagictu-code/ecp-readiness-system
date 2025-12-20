@@ -51,6 +51,14 @@ function formatDateTime(value) {
   return parsed.toLocaleString();
 }
 
+function formatApplicantName(teacher) {
+  if (!teacher) return "--";
+  if (teacher.fullName) return teacher.fullName;
+  const parts = [teacher.firstName, teacher.middleName, teacher.lastName].filter(Boolean);
+  if (parts.length) return parts.join(" ");
+  return teacher.email || "--";
+}
+
 function formatNumber(value) {
   if (value == null) return "--";
   const numeric = Number(value);
@@ -621,13 +629,15 @@ export default function AdminApplications() {
           >
             <header className="announcement-card-header">
               <div>
-                <h2>{announcement?.positionLabel || announcement?.positionCode || "Announcement"}</h2>
+                <h2>{announcement?.title || announcement?.positionLabel || announcement?.positionCode || "Announcement"}</h2>
+                {(announcement?.positionLabel || announcement?.positionCode) && (
+                  <p className="announcement-subtitle">{announcement?.positionLabel || announcement?.positionCode}</p>
+                )}
                 <p className="announcement-meta">
                   Level: <strong>{announcement?.gradeLevelCode || "--"}</strong> • School: <strong>{announcement?.school || "--"}</strong>
                 </p>
               </div>
               <div className="announcement-stats">
-                <span className="stat-pill">Total: {stats.total}</span>
                 <span className="stat-pill submitted">Submitted: {stats.submitted}</span>
                 <span className="stat-pill accepted">Accepted: {stats.accepted}</span>
                 <span className="stat-pill rejected">Rejected: {stats.rejected}</span>
@@ -649,7 +659,22 @@ export default function AdminApplications() {
                   {(announcement?.status || "unknown").toUpperCase()}
                 </span>
               </div>
+              <div>
+                <span className="detail-label">Posted</span>
+                <span className="detail-value">{formatDate(announcement?.createdAt)}</span>
+              </div>
+              <div>
+                <span className="detail-label">Updated</span>
+                <span className="detail-value">{formatDate(announcement?.updatedAt)}</span>
+              </div>
             </div>
+
+            {announcement?.description && (
+              <div className="announcement-description-block">
+                <span className="detail-label">Description</span>
+                <p className="detail-value description-text">{announcement.description}</p>
+              </div>
+            )}
 
             <div className="applications-table">
               <div className="applications-table-head">
@@ -662,7 +687,7 @@ export default function AdminApplications() {
               {appList.map((application) => (
                 <div key={application.id} className="applications-row">
                   <span>
-                    {application.teacher?.email || `Teacher #${application.teacherId}`}
+                    {formatApplicantName(application.teacher) || `Teacher #${application.teacherId}`}
                   </span>
                   <span>{application.applicationCode || "--"}</span>
                   <span>{formatDateTime(application.submittedAt)}</span>
@@ -724,7 +749,7 @@ export default function AdminApplications() {
                 <div className="section-grid">
                   <div>
                     <span className="detail-label">Teacher</span>
-                    <span className="detail-value">{modal.application.teacher?.email || `Teacher #${modal.application.teacherId}`}</span>
+                    <span className="detail-value">{formatApplicantName(modal.application.teacher) || `Teacher #${modal.application.teacherId}`}</span>
                   </div>
                   <div>
                     <span className="detail-label">Application Code</span>
@@ -791,9 +816,6 @@ export default function AdminApplications() {
                         })}
                       </ul>
                     </div>
-                  )}
-                  {modal.ierEntry && (
-                    <p className="warning-text">Teacher already has an IER entry ({modal.ierEntry.applicationCode || ""}). Accepting another application is not allowed.</p>
                   )}
                 </section>
               )}
@@ -892,8 +914,7 @@ export default function AdminApplications() {
                     modal?.decisionLoading ||
                     modal?.application.status !== "submitted" ||
                     !modal?.readiness ||
-                    modal.readiness.missing.length > 0 ||
-                    Boolean(modal?.ierEntry)
+                    modal.readiness.missing.length > 0
                   }
                 >
                   {modal?.decisionLoading ? "Saving…" : "Accept"}

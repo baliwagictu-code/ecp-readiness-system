@@ -63,13 +63,9 @@
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
-.announcement-card.closed {
-  background: #f8fafc;
-}
-
-.announcement-card.archived {
-  opacity: 0.85;
-}
+.announcement-card.open { background: #fff; border-color: #22c55e; }
+.announcement-card.closed { background: #fff; border-color: #ef4444; }
+.announcement-card.archived { background: #fff; border-color: #cbd5e1; }
 
 .announcement-card-header {
   display: flex;
@@ -81,6 +77,13 @@
 .announcement-card-header h2 {
   margin: 0;
   font-size: 1.25rem;
+  color: #0f172a;
+}
+
+.announcement-subtitle {
+  margin: 0.1rem 0 0;
+  color: #475569;
+  font-weight: 600;
 }
 
 .announcement-meta {
@@ -119,8 +122,12 @@
 
 .announcement-details {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.9rem;
+}
+
+.announcement-description-block {
+  margin-top: 0.75rem;
 }
 
 .detail-label {
@@ -156,6 +163,23 @@
 
 .announcement-links a {
   color: #2563eb;
+}
+
+.announcement-links .evidence-link-btn {
+  padding: 0;
+}
+
+.attachment-link-btn {
+  background: none;
+  border: none;
+  color: #2563eb;
+  padding: 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attachment-link-btn:hover {
+  text-decoration: underline;
 }
 
 .announcement-lock-note {

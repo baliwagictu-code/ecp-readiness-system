@@ -6,7 +6,9 @@ const {
   TeacherTraining,
   TeacherExperience,
   TeacherEligibility,
-  User
+  User,
+  AnnouncementApplication,
+  TeacherAnnouncement
 } = require("../models");
 const { calculateYears } = require("../models/teacherexperience");
 const documentActionLogService = require("./documentactionlogs.service");
@@ -21,12 +23,55 @@ const {
 } = require("../constants/gradeLevels");
 
 const REMARK_STATUSES = ["pending", "qualified", "disqualified"];
+const APPLICATION_STATUS_PRIORITY = {
+  accepted: 0,
+  submitted: 1,
+  rejected: 2,
+  default: 3
+};
+
+async function resetApplicationToSubmittedForTeacher({ teacherId, actorId, actorRole }) {
+  if (!teacherId) return null;
+
+  const application = await AnnouncementApplication.findOne({
+    where: {
+      teacherId,
+      status: { [Op.ne]: "submitted" }
+    },
+    order: [
+      ["processedAt", "DESC"],
+      ["id", "DESC"]
+    ],
+    include: [{ model: TeacherAnnouncement, as: "announcement" }]
+  });
+
+  if (!application) return null;
+
+  application.status = "submitted";
+  application.processedAt = null;
+  await application.save();
+
+  try {
+    await documentActionLogService.createLog({
+      teacherId,
+      actorId,
+      actorRole,
+      section: "applications",
+      action: "application_reset",
+      details: `Application ${application.applicationCode || application.id} reopened for review`
+    });
+  } catch (logError) {
+    console.error("Application reset log error:", logError);
+  }
+
+  return application;
+}
 
 const IER_ENTRY_INCLUDE = [
   {
     model: User,
     as: "teacher",
-    attributes: ["id", "email", "roleId"]
+    attributes: ["id", "email", "roleId", "firstName", "middleName", "lastName"]
   },
   {
     model: TeacherEducation,
@@ -82,6 +127,12 @@ function serializeIerEntry(entry) {
   const plain = typeof entry.toJSON === "function" ? entry.toJSON() : entry;
   const withGradeMeta = attachGradeLevelMeta(plain, { labelKey: "gradeLevel", codeKey: "gradeLevelCode" });
   const enriched = attachPositionMeta(withGradeMeta, { labelKey: "targetPosition", codeKey: "targetPositionCode" });
+
+  if (enriched.teacher) {
+    const { firstName, middleName, lastName, email } = enriched.teacher;
+    const nameParts = [firstName, middleName, lastName].filter(Boolean);
+    enriched.teacher.fullName = nameParts.length ? nameParts.join(" ") : email || null;
+  }
 
   if (enriched.selectedExperience) {
     enriched.selectedExperience = attachPositionMeta(enriched.selectedExperience);
@@ -237,13 +288,6 @@ async function createIerEntry(payload, actor = {}, options = {}) {
   if (!teacher) {
     const error = new Error("Teacher not found");
     error.status = 404;
-    throw error;
-  }
-
-  const existing = await TeacherIER.findOne({ where: { teacherId }, transaction: options.transaction });
-  if (existing) {
-    const error = new Error("Teacher already has an IER entry");
-    error.status = 409;
     throw error;
   }
 
@@ -473,28 +517,95 @@ exports.listEntries = async (req, res) => {
       ]
     });
 
-    const sanitizedEntries = entries
-      .map((entry) => serializeIerEntry(entry))
-      .filter((entry) => {
-        if (!search) return true;
-        const query = search.trim().toLowerCase();
-        const haystack = [
-          entry.applicationCode,
-          entry.gradeLevel,
-          entry.gradeLevelCode,
-          entry.targetPosition,
-          entry.targetPositionCode,
-          entry.teacher?.email
+    const sanitizedEntries = entries.map((entry) => serializeIerEntry(entry));
+
+    const teacherIdsForAnnouncements = sanitizedEntries.map((entry) => entry.teacherId).filter(Boolean);
+    const announcementByTeacher = new Map();
+
+    if (teacherIdsForAnnouncements.length) {
+      const applications = await AnnouncementApplication.findAll({
+        where: { teacherId: { [Op.in]: teacherIdsForAnnouncements } },
+        include: [
+          {
+            model: TeacherAnnouncement,
+            as: "announcement"
+          }
+        ],
+        order: [
+          ["processedAt", "DESC"],
+          ["submittedAt", "DESC"],
+          ["id", "DESC"]
         ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        return haystack.includes(query);
       });
+
+      const rank = (status) => APPLICATION_STATUS_PRIORITY[status] ?? APPLICATION_STATUS_PRIORITY.default;
+
+      applications.forEach((application) => {
+        const teacherId = application.teacherId;
+        const current = announcementByTeacher.get(teacherId);
+        if (current && rank(current.status) <= rank(application.status)) {
+          return;
+        }
+
+        const serialized = typeof application.toJSON === "function" ? application.toJSON() : application;
+        const announcement = serialized.announcement
+          ? {
+              id: serialized.announcement.id,
+              title: serialized.announcement.title,
+              positionCode: serialized.announcement.positionCode,
+              gradeLevelCode: serialized.announcement.gradeLevelCode,
+              status: serialized.announcement.status,
+              deadline: serialized.announcement.deadline,
+              school: serialized.announcement.school
+            }
+          : null;
+
+        announcementByTeacher.set(teacherId, {
+          id: serialized.id,
+          status: serialized.status,
+          applicationCode: serialized.applicationCode,
+          applicationYear: serialized.applicationYear,
+          sequenceNumber: serialized.sequenceNumber,
+          submittedAt: serialized.submittedAt,
+          processedAt: serialized.processedAt,
+          announcement,
+          title: announcement?.title || null
+        });
+      });
+    }
+
+    const withAnnouncements = sanitizedEntries.map((entry) => {
+      const announcementInfo = announcementByTeacher.get(entry.teacherId) || null;
+      return {
+        ...entry,
+        announcement: announcementInfo?.announcement || null,
+        announcementTitle: announcementInfo?.title || null,
+        application: announcementInfo || null
+      };
+    });
+
+    const filteredBySearch = withAnnouncements.filter((entry) => {
+      if (!search) return true;
+      const query = search.trim().toLowerCase();
+      const haystack = [
+        entry.applicationCode,
+        entry.gradeLevel,
+        entry.gradeLevelCode,
+        entry.targetPosition,
+        entry.targetPositionCode,
+        entry.teacher?.email,
+        entry.announcementTitle,
+        entry.announcement?.school
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(query);
+    });
 
     if (view === "summary") {
       return res.json(
-        sanitizedEntries.map((entry) => ({
+        filteredBySearch.map((entry) => ({
           id: entry.id,
           teacherId: entry.teacherId,
           applicationCode: entry.applicationCode,
@@ -515,12 +626,15 @@ exports.listEntries = async (req, res) => {
           teacher: entry.teacher,
           remarkAuthor: entry.remarkAuthor,
           remarkNote: entry.remarkNote,
-          remarkedAt: entry.remarkedAt
+          remarkedAt: entry.remarkedAt,
+          announcement: entry.announcement,
+          announcementTitle: entry.announcementTitle,
+          application: entry.application
         }))
       );
     }
 
-    return res.json(sanitizedEntries);
+    return res.json(filteredBySearch);
   } catch (error) {
     console.error("IER list error:", error);
     return res.status(500).json({ message: "Failed to list IER entries" });
@@ -586,6 +700,17 @@ exports.deleteEntry = async (req, res) => {
   }
 
   const teacherId = entry.teacherId;
+
+  // Reopen the linked application (if any) so it returns to submitted state for review.
+  try {
+    await resetApplicationToSubmittedForTeacher({
+      teacherId,
+      actorId: req.user.id,
+      actorRole: req.user.role
+    });
+  } catch (resetError) {
+    console.error("IER reset application error:", resetError);
+  }
 
   await entry.destroy();
 
