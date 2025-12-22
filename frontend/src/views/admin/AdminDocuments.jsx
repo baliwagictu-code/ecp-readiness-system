@@ -1396,6 +1396,15 @@ export default function AdminDocuments() {
                       </div>
                     ));
                   })()}
+                  <div className="collapse-footer">
+                    <button
+                      type="button"
+                      className="collapse-close-btn"
+                      onClick={() => toggleExpand(teacher.teacherId)}
+                    >
+                      Close ⌃
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

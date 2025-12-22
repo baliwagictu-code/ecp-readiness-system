@@ -8,14 +8,16 @@
 /* FONT */
 body {
   font-family: "Inter", Arial, sans-serif;
-  background: #F5F7FA;
+  background: #ffffff;
   color: #1A1D1F;
 }
 
 /* COLOR VARIABLES */
 :root {
-  --primary: #1E4C8A;
-  --secondary: #F5F7FA;
+  --primary: #134983; /* blue */
+  --primary-red: #dc1f2f;
+  --primary-yellow: #ffba3c; /* assumed six-digit yellow code */
+  --secondary: #ffffff;
   --border: #E1E4E8;
   --success: #16A34A;
   --danger: #DC2626;

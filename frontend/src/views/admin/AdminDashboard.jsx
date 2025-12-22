@@ -4,9 +4,11 @@ import { Link } from "react-router-dom";
 import { Bar, Doughnut } from "react-chartjs-2";
 import { Chart as ChartJS, ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend } from "chart.js";
 import { listTeachers } from "../../services/adminTeacherApi";
-import { getPositionLabel } from "../../constants/positionTitles";
+import { getPositionLabel, POSITION_TITLES } from "../../constants/positionTitles";
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
+
+const POSITION_CODES = POSITION_TITLES.map((item) => item.code);
 
 function getDisplayName(teacher) {
   const name = [teacher.firstName, teacher.middleName, teacher.lastName].filter(Boolean).join(" ");
@@ -69,8 +71,9 @@ export default function AdminDashboard() {
     }, {});
 
     const positionCounts = teachers.reduce((acc, t) => {
-      const label = getPositionLabel(t.positionCode) || "Unspecified";
-      acc[label] = (acc[label] || 0) + 1;
+      const code = (t.positionCode || "").toUpperCase();
+      const key = code || "UNSPECIFIED";
+      acc[key] = (acc[key] || 0) + 1;
       return acc;
     }, {});
 
@@ -83,9 +86,8 @@ export default function AdminDashboard() {
     const readinessBuckets = ["85%+", "70-84%", "40-69%", "<40%"].map((bucket) => bucketCounts[bucket] || 0);
     const approvals = [approved, pending, Math.max(0, total - approved - pending)];
 
-    const topSchools = Object.entries(schoolCounts)
+    const schoolList = Object.entries(schoolCounts)
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
       .map(([school, count]) => ({ school, count }));
 
     return {
@@ -98,7 +100,7 @@ export default function AdminDashboard() {
       readinessBuckets,
       approvals,
       positionCounts,
-      topSchools
+      schoolList
     };
   }, [teachers]);
 
@@ -123,12 +125,14 @@ export default function AdminDashboard() {
   };
 
   const positionData = useMemo(() => {
-    const entries = Object.entries(metrics.positionCounts || {});
-    return entries.length
-      ? entries
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 6)
-      : [];
+    const base = POSITION_TITLES.map(({ code, label }) => ({
+      code,
+      label,
+      count: metrics.positionCounts[code] || 0
+    }));
+
+    const unspecifiedCount = metrics.positionCounts.UNSPECIFIED || 0;
+    return unspecifiedCount > 0 ? [...base, { code: "UNSPECIFIED", label: "Unspecified", count: unspecifiedCount }] : base;
   }, [metrics.positionCounts]);
 
   const recent = useMemo(() => teachers.slice(0, 6), [teachers]);
@@ -195,28 +199,32 @@ export default function AdminDashboard() {
       </div>
 
       <div className="panels-grid tight">
-        <div className="panel">
+        <div className="panel positions-panel">
           <div className="panel-head">
-            <h3>Top positions</h3>
+            <h3>Position distribution (T1-MT5)</h3>
+            <span className="pill pill-soft">All</span>
           </div>
           {!positionData.length && <p className="muted">No position data yet.</p>}
-          <ul className="list">
-            {positionData.map(([label, count]) => (
-              <li key={label} className="list-row">
-                <span>{label}</span>
-                <strong>{count}</strong>
-              </li>
-            ))}
-          </ul>
+          <div className="list-scroll">
+            <ul className="list positions-list">
+              {positionData.map((item) => (
+                <li key={item.code} className="list-row">
+                  <span>{item.label}</span>
+                  <strong>{item.count}</strong>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
         <div className="panel">
           <div className="panel-head">
-            <h3>Top schools</h3>
+            <h3>School distribution</h3>
+            <span className="pill pill-soft">All</span>
           </div>
-          {!metrics.topSchools.length && <p className="muted">No school data yet.</p>}
+          {!metrics.schoolList.length && <p className="muted">No school data yet.</p>}
           <ul className="list">
-            {metrics.topSchools.map((item) => (
+            {metrics.schoolList.map((item) => (
               <li key={item.school} className="list-row">
                 <span>{item.school}</span>
                 <strong>{item.count}</strong>

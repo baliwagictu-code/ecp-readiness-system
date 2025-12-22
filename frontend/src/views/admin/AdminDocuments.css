@@ -648,6 +648,32 @@
   margin: 20px 0;
 }
 
+.collapse-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed #e5e7eb;
+}
+
+.collapse-close-btn {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.collapse-close-btn:hover {
+  background: #1e4c8a;
+  border-color: #1e4c8a;
+  color: #fff;
+}
+
 .empty-section {
   margin: 0;
   color: #6b7280;

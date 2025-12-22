@@ -187,6 +187,16 @@
   gap: 10px;
 }
 
+.positions-panel .list-scroll {
+  max-height: 260px;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.positions-panel .positions-list {
+  gap: 8px;
+}
+
 .list-row {
   display: flex;
   align-items: center;

@@ -34,6 +34,15 @@ function humanizeMissing(text) {
   return text.replace(/gate/gi, "requirement");
 }
 
+function adjectivalReadiness(percentValue) {
+  const value = Number(percentValue) || 0;
+  if (value < 40) return { label: "Not Ready", message: "Major requirements or readiness gaps exist" };
+  if (value < 60) return { label: "Emerging", message: "Initial readiness present; substantial development needed" };
+  if (value < 75) return { label: "Developing", message: "Meets basic expectations; improvements required" };
+  if (value < 90) return { label: "Ready", message: "Generally prepared for the target position" };
+  return { label: "Highly Ready", message: "Strong readiness with minimal gaps" };
+}
+
 export default function ReadinessChecker() {
   const storedCurrentPosition = useMemo(
     () => localStorage.getItem("currentPositionCode") || "",
@@ -52,7 +61,7 @@ export default function ReadinessChecker() {
 
   const [proposedTarget, setProposedTarget] = useState(storedConfirmedTarget || defaultTarget);
   const [confirmedTarget, setConfirmedTarget] = useState(storedConfirmedTarget || defaultTarget);
-  const [effectiveTarget, setEffectiveTarget] = useState(storedConfirmedTarget || defaultTarget);
+  const [activeTarget, setActiveTarget] = useState(storedConfirmedTarget || defaultTarget);
   const hasUserConfirmedRef = useRef(Boolean(storedConfirmedTarget));
   const [readiness, setReadiness] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -70,19 +79,19 @@ export default function ReadinessChecker() {
     if (hasUserConfirmedRef.current) return;
     setProposedTarget(defaultTarget);
     setConfirmedTarget(defaultTarget);
-    setEffectiveTarget(defaultTarget);
+    setActiveTarget(defaultTarget);
   }, [defaultTarget]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
-      if (!effectiveTarget) return;
+      if (!activeTarget) return;
       setLoading(true);
       setError("");
 
       try {
-        const response = await getReadiness({ targetPositionCode: effectiveTarget });
+        const response = await getReadiness({ targetPositionCode: activeTarget });
         if (cancelled) return;
         setReadiness(response?.data || null);
 
@@ -96,8 +105,6 @@ export default function ReadinessChecker() {
           setCurrentPosition(serverPosition);
           localStorage.setItem("currentPositionCode", serverPosition);
         }
-
-        localStorage.setItem("readinessTargetPosition", effectiveTarget);
       } catch (err) {
         if (cancelled) return;
         const message = err?.response?.data?.message || "Failed to load readiness";
@@ -114,7 +121,7 @@ export default function ReadinessChecker() {
     return () => {
       cancelled = true;
     };
-  }, [effectiveTarget]);
+  }, [activeTarget]);
 
   const breakdown = useMemo(() => (Array.isArray(readiness?.breakdown) ? readiness.breakdown : []), [readiness]);
   const missingItems = useMemo(() => readiness?.missing || [], [readiness]);
@@ -125,7 +132,12 @@ export default function ReadinessChecker() {
   const readinessScore = readiness?.readiness_score != null ? Number(readiness.readiness_score) : 0;
   const readinessPercent = Math.max(0, Math.min(100, readinessScore));
   const chartData = [{ name: "Readiness", value: readinessPercent, fill: "#0fa3b1" }];
-  const targetLabel = readiness?.target_position?.label || getPositionLabel(effectiveTarget) || effectiveTarget || "--";
+  const targetLabel = readiness?.target_position?.label || getPositionLabel(activeTarget) || activeTarget || "--";
+  const rating = adjectivalReadiness(readinessPercent);
+
+  useEffect(() => {
+    setActiveTarget(proposedTarget);
+  }, [proposedTarget]);
 
   function handleConfirmTarget() {
     if (!validation.isValid) {
@@ -134,7 +146,7 @@ export default function ReadinessChecker() {
     }
 
     setConfirmedTarget(proposedTarget);
-    setEffectiveTarget(proposedTarget);
+    setActiveTarget(proposedTarget);
     localStorage.setItem("readinessTargetPosition", proposedTarget);
     hasUserConfirmedRef.current = true;
     toast.success("Target position updated.");
@@ -143,7 +155,7 @@ export default function ReadinessChecker() {
   function handleResetTarget() {
     setProposedTarget(defaultTarget);
     setConfirmedTarget(defaultTarget);
-    setEffectiveTarget(defaultTarget);
+    setActiveTarget(defaultTarget);
     localStorage.setItem("readinessTargetPosition", defaultTarget);
     hasUserConfirmedRef.current = false;
   }
@@ -187,9 +199,11 @@ export default function ReadinessChecker() {
             </ResponsiveContainer>
             <div className="chart-center">
               <div className="score-number">{percent(readinessPercent)}%</div>
+              <div className="score-rating">{rating.label}</div>
             </div>
           </div>
           <p className="chart-target">Target: {targetLabel}</p>
+          <p className="chart-rating-message">{rating.message}</p>
           {error && <p className="error-text">{error}</p>}
         </div>
 
@@ -211,7 +225,7 @@ export default function ReadinessChecker() {
                 type="button"
                 className="primary-btn"
                 onClick={handleConfirmTarget}
-                disabled={!validation.isValid || proposedTarget === effectiveTarget}
+                disabled={!validation.isValid || proposedTarget === confirmedTarget}
               >
                 Confirm target
               </button>

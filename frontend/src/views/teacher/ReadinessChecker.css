@@ -119,6 +119,13 @@
   letter-spacing: 0.5px;
 }
 
+.score-rating {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 4px;
+}
+
 .chart-center {
   position: absolute;
   inset: 0;
@@ -135,6 +142,15 @@
   margin-top: 6px;
   color: #304152;
   font-weight: 600;
+}
+
+.chart-rating-message {
+  margin: 6px auto 0;
+  font-size: 13px;
+  color: #2f3b4f;
+  max-width: 260px;
+  text-align: center;
+  line-height: 1.35;
 }
 
 .modal-backdrop {

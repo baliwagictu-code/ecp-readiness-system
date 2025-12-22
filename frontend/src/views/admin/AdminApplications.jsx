@@ -162,10 +162,13 @@ function buildReadinessItems({
   const approvedEligibility = filterApproved(eligibility);
   const trainingHours = sumApprovedTrainingHours(training);
   const experienceYears = sumApprovedExperienceYears(experience);
-  const latestApprovedIpcrf = ipcrf.find((record) => (record.status || "").toLowerCase() === "approved") || null;
-  const performanceStatus = ierEntry?.performanceStatus || (latestApprovedIpcrf ? (Number(latestApprovedIpcrf.rating) >= 2.5 ? "MET" : "NOT MET") : "Not evaluated");
-  const performanceRating = latestApprovedIpcrf?.rating != null ? formatNumber(latestApprovedIpcrf.rating) : null;
-  const performanceYear = latestApprovedIpcrf?.year;
+  const latestApprovedIpcrf = [...ipcrf].reverse().find((record) => (record.status || "").toLowerCase() === "approved") || null;
+  const latestAnyIpcrf = ipcrf.length ? ipcrf[ipcrf.length - 1] : null;
+  const performanceSource = latestApprovedIpcrf || latestAnyIpcrf;
+  const performanceStatus = ierEntry?.performanceStatus
+    || (performanceSource ? (Number(performanceSource.rating) >= 2.5 ? "MET" : "NOT MET") : "Not evaluated");
+  const performanceRating = performanceSource?.rating != null ? formatNumber(performanceSource.rating) : null;
+  const performanceYear = performanceSource?.year;
 
   const items = [
     {

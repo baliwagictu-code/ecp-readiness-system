@@ -44,6 +44,7 @@ const REMARK_LABELS = {
 function formatApplicantName(teacher) {
   if (!teacher) return "--";
   if (teacher.fullName) return teacher.fullName;
+  if (teacher.name) return teacher.name;
   const parts = [teacher.firstName, teacher.middleName, teacher.lastName].filter(Boolean);
   if (parts.length) return parts.join(" ");
   return teacher.email || "--";
@@ -81,7 +82,7 @@ export default function AdminIER() {
   const [filters, setFilters] = useState({
     search: "",
     status: "all",
-    announcement: "all",
+    category: "all",
     year: "all"
   });
   const [detailModal, setDetailModal] = useState(null);
@@ -119,6 +120,34 @@ export default function AdminIER() {
     return title || "No announcement title";
   }
 
+  function getEntryCategory(entry) {
+    if (!entry) {
+      return {
+        key: "UNC::UNC",
+        label: "Uncategorized",
+        gradeCode: "UNC",
+        gradeLabel: "Uncategorized",
+        positionCode: "UNC",
+        positionDisplay: "Unspecified Position"
+      };
+    }
+
+    const gradeCode = (entry.gradeLevelCode || getGradeLevelCodeFromLabel(entry.gradeLevel) || "UNC").toUpperCase();
+    const gradeLabel = getGradeLevelLabel(gradeCode) || entry.gradeLevel || "Unspecified Grade";
+    const positionCode = (entry.targetPositionCode || getPositionCodeFromLabel(entry.targetPosition) || "UNC").toUpperCase();
+    const basePositionLabel = getPositionLabel(positionCode) || entry.targetPosition || "Unspecified Position";
+    const positionDisplay = positionCode && basePositionLabel ? `${basePositionLabel} (${positionCode})` : basePositionLabel;
+
+    return {
+      key: `${gradeCode}::${positionCode}`,
+      label: `${gradeLabel} • ${positionDisplay}`,
+      gradeCode,
+      gradeLabel,
+      positionCode,
+      positionDisplay
+    };
+  }
+
   useEffect(() => {
     loadEntries();
   }, []);
@@ -139,19 +168,23 @@ export default function AdminIER() {
     }
   }
 
-  const announcementFilterOptions = useMemo(() => {
-    const labels = new Set();
-    entries.forEach((entry) => {
-      const title = (entry.announcementTitle || entry.announcement?.title || "").trim();
-      if (title) {
-        labels.add(title);
+  const enhancedEntries = useMemo(
+    () => entries.map((entry) => ({ ...entry, category: getEntryCategory(entry) })),
+    [entries]
+  );
+
+  const categoryOptions = useMemo(() => {
+    const map = new Map();
+    enhancedEntries.forEach((entry) => {
+      if (entry.category) {
+        map.set(entry.category.key, entry.category.label);
       }
     });
 
-    return Array.from(labels)
-      .sort((a, b) => a.localeCompare(b))
-      .map((title) => ({ value: title, label: title }));
-  }, [entries]);
+    return Array.from(map.entries())
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([value, label]) => ({ value, label }));
+  }, [enhancedEntries]);
 
   const years = useMemo(() => {
     const set = new Set();
@@ -165,14 +198,13 @@ export default function AdminIER() {
 
   const filteredEntries = useMemo(() => {
     const query = filters.search.trim().toLowerCase();
-    return entries.filter((entry) => {
+    return enhancedEntries.filter((entry) => {
       if (filters.status !== "all" && entry.remarkStatus !== filters.status) {
         return false;
       }
 
-      if (filters.announcement !== "all") {
-        const announcementTitle = (entry.announcementTitle || entry.announcement?.title || "").trim();
-        if (announcementTitle !== filters.announcement) {
+      if (filters.category !== "all") {
+        if (!entry.category || entry.category.key !== filters.category) {
           return false;
         }
       }
@@ -194,7 +226,8 @@ export default function AdminIER() {
         entry.targetPositionCode,
         entry.teacher?.email,
         entry.announcementTitle,
-        entry.announcement?.title
+        entry.announcement?.title,
+        entry.category?.label
       ]
         .filter(Boolean)
         .join(" ")
@@ -202,28 +235,42 @@ export default function AdminIER() {
 
       return haystack.includes(query);
     });
-  }, [entries, filters]);
+  }, [enhancedEntries, filters]);
 
   const groupedEntries = useMemo(() => {
-    const map = new Map();
+    const groups = new Map();
+
     filteredEntries.forEach((entry) => {
-      const display = getAnnouncementDisplay(entry);
+      const categoryKey = entry.category?.key || "UNCATEGORIZED";
+      const categoryLabel = entry.category?.label || "Uncategorized";
 
-      if (!map.has(display)) {
-        map.set(display, []);
+      if (!groups.has(categoryKey)) {
+        groups.set(categoryKey, { label: categoryLabel, items: [] });
       }
-      map.get(display).push(entry);
+
+      groups.get(categoryKey).items.push(entry);
     });
 
-    return Array.from(map.entries()).map(([display, items]) => {
-      const sorted = [...items].sort((a, b) => {
-        if (a.applicationYear !== b.applicationYear) {
-          return b.applicationYear - a.applicationYear;
-        }
-        return a.sequenceNumber - b.sequenceNumber;
+    return Array.from(groups.entries())
+      .sort((a, b) => a[1].label.localeCompare(b[1].label))
+      .map(([key, group]) => {
+        const sortedItems = [...group.items].sort((a, b) => {
+          if (a.applicationYear !== b.applicationYear) {
+            return (b.applicationYear || 0) - (a.applicationYear || 0);
+          }
+          return (a.sequenceNumber || 0) - (b.sequenceNumber || 0);
+        });
+
+        const announcementTitles = Array.from(
+          new Set(
+            sortedItems
+              .map((item) => (item.announcementTitle || item.announcement?.title || "").trim())
+              .filter(Boolean)
+          )
+        ).sort((a, b) => a.localeCompare(b));
+
+        return { key, display: group.label, items: sortedItems, announcementTitles };
       });
-      return { display, items: sorted };
-    });
   }, [filteredEntries]);
 
   function updateFilter(key, value) {
@@ -297,7 +344,112 @@ export default function AdminIER() {
     }
   }
 
-  const entriesCount = filteredEntries.length;
+  function sanitizeFilename(value) {
+    const safe = (value || "all").toString().toLowerCase();
+    const slug = safe
+      .replace(/[^a-z0-9]+/gi, "-")
+      .replace(/-+/g, "-")
+      .replace(/(^-|-$)/g, "");
+    return slug || "all";
+  }
+
+  function buildExportRows(entriesToExport) {
+    const rows = [];
+    const items = Array.isArray(entriesToExport) ? entriesToExport : [];
+
+    items.forEach((entry, index) => {
+      const educationSummary = entry.selectedEducation
+        ? `${entry.selectedEducation.level || ""} ${entry.selectedEducation.degreeTitle || ""}`.trim()
+        : "";
+      const trainingTitle = entry.selectedTraining?.title || "";
+      const trainingHours = entry.selectedTraining?.hours != null ? Number(entry.selectedTraining.hours) : "";
+      const experienceTitle = entry.selectedExperience
+        ? formatPosition(entry.selectedExperience.positionTitle, entry.selectedExperience.positionCode)
+        : "";
+      const experienceYears = entry.selectedExperience
+        ? calculateExperienceYears(entry.selectedExperience).toFixed(2)
+        : "";
+      const eligibilitySummary = entry.selectedEligibility?.eligibilityType || "";
+      const performance = derivePerformanceLabel(entry.performanceStatus);
+      const remark = entry.remarkStatus === "pending" ? "" : (REMARK_LABELS[entry.remarkStatus] || entry.remarkStatus || "");
+
+      rows.push({
+        no: index + 1,
+        code: entry.applicationCode || "",
+        name: formatApplicantName(entry.teacher),
+        education: educationSummary,
+        training: trainingTitle,
+        hours: trainingHours,
+        experience: experienceTitle,
+        years: experienceYears,
+        eligibility: eligibilitySummary,
+        performance,
+        remark
+      });
+    });
+
+    return rows;
+  }
+
+  function exportEntriesToCsv(entriesToExport, label = "all") {
+    const rows = buildExportRows(entriesToExport);
+    if (rows.length === 0) {
+      toast.info("No records to export for this table.");
+      return;
+    }
+    const header = [
+      "No.",
+      "Application Code",
+      "Name of Applicant",
+      "Education",
+      "Training",
+      "Hours",
+      "Experience",
+      "Years",
+      "Eligibility",
+      "Performance",
+      "Remark"
+    ];
+
+    const escape = (value) => {
+      if (value == null) return "";
+      const str = String(value);
+      if (/[",\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const lines = [header.join(",")];
+    rows.forEach((row) => {
+      lines.push([
+        row.no,
+        row.code,
+        row.name,
+        row.education,
+        row.training,
+        row.hours,
+        row.experience,
+        row.years,
+        row.eligibility,
+        row.performance,
+        row.remark
+      ].map(escape).join(","));
+    });
+
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `ier-export-${sanitizeFilename(label)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportToCsv() {
+    const allEntries = groupedEntries.flatMap((group) => group.items);
+    exportEntriesToCsv(allEntries, "all-filtered");
+  }
 
   return (
     <div className="ier-admin-container">
@@ -310,18 +462,22 @@ export default function AdminIER() {
         <input
           type="text"
           className="ier-search"
-          placeholder="Search by email, code, or announcement"
+          placeholder="Search by email, code, or category"
           value={filters.search}
           onChange={(event) => updateFilter("search", event.target.value)}
         />
 
+        <button type="button" className="ier-outline-btn" onClick={exportToCsv}>
+          Export to Excel
+        </button>
+
         <select
           className="ier-select"
-          value={filters.announcement}
-          onChange={(event) => updateFilter("announcement", event.target.value)}
+          value={filters.category}
+          onChange={(event) => updateFilter("category", event.target.value)}
         >
-          <option value="all">All Announcements</option>
-          {announcementFilterOptions.map((option) => (
+          <option value="all">All Categories</option>
+          {categoryOptions.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
@@ -356,11 +512,32 @@ export default function AdminIER() {
         </div>
       </div>
 
-      {!loading && groupedEntries.map(({ display, items }) => (
-        <section key={display} className="ier-section">
+      {!loading && groupedEntries.map(({ key, display, items, announcementTitles }) => (
+        <section key={key} className="ier-section">
           <header className="ier-section-header">
-            <h2>{display}</h2>
-            <span>{items.length} teacher{items.length === 1 ? "" : "s"}</span>
+            <div className="ier-section-heading">
+              <div className="ier-section-titles">
+                {announcementTitles && announcementTitles.length
+                  ? `Title: ${announcementTitles.join(", ")}`
+                  : "Title: None"}
+              </div>
+              <h2 className="ier-section-category">{display}</h2>
+              <span className="ier-section-count">{items.length} teacher{items.length === 1 ? "" : "s"}</span>
+            </div>
+            <div className="ier-section-meta">
+              {(() => {
+                const announcementLabel = announcementTitles?.length ? announcementTitles.join(" ") : (display || key);
+                return (
+                  <button
+                    type="button"
+                    className="ier-outline-btn"
+                    onClick={() => exportEntriesToCsv(items, announcementLabel)}
+                  >
+                    Export table
+                  </button>
+                );
+              })()}
+            </div>
           </header>
 
           <div className="ier-table-wrapper">

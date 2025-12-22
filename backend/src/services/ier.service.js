@@ -131,7 +131,8 @@ function serializeIerEntry(entry) {
   if (enriched.teacher) {
     const { firstName, middleName, lastName, email } = enriched.teacher;
     const nameParts = [firstName, middleName, lastName].filter(Boolean);
-    enriched.teacher.fullName = nameParts.length ? nameParts.join(" ") : email || null;
+    const derived = nameParts.length ? nameParts.join(" ") : null;
+    enriched.teacher.fullName = derived || email || null;
   }
 
   if (enriched.selectedExperience) {
@@ -478,7 +479,7 @@ exports.listEntries = async (req, res) => {
       {
         model: User,
         as: "teacher",
-        attributes: ["id", "email", "roleId"]
+        attributes: ["id", "email", "roleId", "firstName", "middleName", "lastName"]
       },
       {
         model: TeacherEducation,
