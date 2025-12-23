@@ -1,8 +1,9 @@
 import { Navigate, Outlet } from "react-router-dom";
+import { getAuthRole, getAuthToken } from "../services/authStorage";
 
 export default function ProtectedRoute({ allowedRoles }) {
-  const token = localStorage.getItem("token");
-  const role = localStorage.getItem("role");
+  const token = getAuthToken();
+  const role = getAuthRole();
 
   // Not logged in at all → send to login
   if (!token || !role) {

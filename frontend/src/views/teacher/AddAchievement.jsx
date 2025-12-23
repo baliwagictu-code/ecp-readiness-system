@@ -2,7 +2,7 @@ import "./AddAchievement.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import AchievementForm from "../../components/achievements/AchievementForm";
+import { AchievementForm } from "../../components/Achievements";
 import { createAchievement, uploadAchievementFiles } from "../../services/achievementsApi";
 
 export default function AddAchievement() {

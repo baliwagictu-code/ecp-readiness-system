@@ -1,8 +1,9 @@
 import "./Profile.css";
 import { useState } from "react";
+import { getAuthEmail } from "../../services/authStorage";
 
 export default function Profile() {
-  const userEmail = localStorage.getItem("userEmail");
+  const userEmail = getAuthEmail();
 
   const [editMode, setEditMode] = useState(false);
 
@@ -13,9 +14,14 @@ export default function Profile() {
     position: "Teacher II",
     rank: "Teacher II",
     years: 5,
-    achievements: 12,
-    avgIpcrf: 4.3,
-    readiness: 62,
+    address: "123 Mabini St., Barangay Poblacion, Baliuag, Bulacan",
+    age: 32,
+    sex: "Male",
+    civilStatus: "Married",
+    religion: "Roman Catholic",
+    disability: "None",
+    ethnicGroup: "Tagalog",
+    contactNo: "0917-123-4567",
     picture: null
   });
 
@@ -116,22 +122,90 @@ export default function Profile() {
         </div>
       </div>
 
-      <h2 className="section-title">Profile Summary</h2>
+      <div className="profile-info-box">
+        <h3>Personal Information</h3>
 
-      <div className="profile-stats">
-        <div className="stat-card">
-          <h4>Achievements</h4>
-          <p className="stat-value">{profile.achievements}</p>
-        </div>
+        <div className="info-grid">
+          <div className="info-item">
+            <label>Address</label>
+            {editMode ? (
+              <input name="address" className="edit-input" value={profile.address} onChange={handleChange} />
+            ) : (
+              <p>{profile.address}</p>
+            )}
+          </div>
 
-        <div className="stat-card">
-          <h4>Avg. IPCRF</h4>
-          <p className="stat-value">{profile.avgIpcrf}</p>
-        </div>
+          <div className="info-item">
+            <label>Age</label>
+            {editMode ? (
+              <input type="number" name="age" className="edit-input" value={profile.age} onChange={handleChange} />
+            ) : (
+              <p>{profile.age}</p>
+            )}
+          </div>
 
-        <div className="stat-card">
-          <h4>Readiness</h4>
-          <p className="stat-value">{profile.readiness}%</p>
+          <div className="info-item">
+            <label>Sex</label>
+            {editMode ? (
+              <input name="sex" className="edit-input" value={profile.sex} onChange={handleChange} />
+            ) : (
+              <p>{profile.sex}</p>
+            )}
+          </div>
+
+          <div className="info-item">
+            <label>Civil Status</label>
+            {editMode ? (
+              <input name="civilStatus" className="edit-input" value={profile.civilStatus} onChange={handleChange} />
+            ) : (
+              <p>{profile.civilStatus}</p>
+            )}
+          </div>
+
+          <div className="info-item">
+            <label>Religion</label>
+            {editMode ? (
+              <input name="religion" className="edit-input" value={profile.religion} onChange={handleChange} />
+            ) : (
+              <p>{profile.religion}</p>
+            )}
+          </div>
+
+          <div className="info-item">
+            <label>Disability</label>
+            {editMode ? (
+              <input name="disability" className="edit-input" value={profile.disability} onChange={handleChange} />
+            ) : (
+              <p>{profile.disability}</p>
+            )}
+          </div>
+
+          <div className="info-item">
+            <label>Ethnic Group</label>
+            {editMode ? (
+              <input name="ethnicGroup" className="edit-input" value={profile.ethnicGroup} onChange={handleChange} />
+            ) : (
+              <p>{profile.ethnicGroup}</p>
+            )}
+          </div>
+
+          <div className="info-item">
+            <label>Email Address</label>
+            {editMode ? (
+              <input name="email" className="edit-input" value={profile.email} onChange={handleChange} />
+            ) : (
+              <p>{profile.email}</p>
+            )}
+          </div>
+
+          <div className="info-item">
+            <label>Contact No.</label>
+            {editMode ? (
+              <input name="contactNo" className="edit-input" value={profile.contactNo} onChange={handleChange} />
+            ) : (
+              <p>{profile.contactNo}</p>
+            )}
+          </div>
         </div>
       </div>
     </div>

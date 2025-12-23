@@ -150,107 +150,118 @@ export default function Achievements() {
 
   return (
     <div className="achievement-page">
-      <div className="achievement-card">
-        <h1 className="achievement-title">Add Achievement</h1>
-        <p className="achievement-hint">
+      <header className="achievement-header">
+        <div className="title-row">
+          <h1>Achievement</h1>
+          <span className="optional-pill">Optional</span>
+        </div>
+        <p className="subtitle">
           Log recognitions, research outputs, innovations, and other accomplishments that support your promotion.
+          Provide a Google Drive link for each item.
         </p>
+      </header>
+
+      <section className="achievement-form-card">
+        <h2>Add Achievement</h2>
+        <p className="section-hint">These entries are optional but help strengthen your Initial Evaluation.</p>
 
         <form className="achievement-form" onSubmit={handleSubmit}>
-          <label className="form-control">
-            <span>Category <span className="required">*</span></span>
-            <select
-              name="category"
-              value={form.category}
-              onChange={handleChange}
-              required
-            >
-              <option value="">Select category</option>
-              {ACHIEVEMENT_CATEGORIES.map((category) => (
-                <option key={category} value={category}>{category}</option>
-              ))}
-            </select>
-          </label>
-
-          {form.category === OTHER_CATEGORY && (
-            <label className="form-control">
-              <span>Specify Category <span className="required">*</span></span>
-              <input
-                type="text"
-                name="otherCategoryDetail"
-                value={form.otherCategoryDetail}
+          <div className="form-grid">
+            <label className="form-field">
+              <span>Category *</span>
+              <select
+                name="category"
+                value={form.category}
                 onChange={handleChange}
-                placeholder="Describe the category"
+                required
+              >
+                <option value="">Select category</option>
+                {ACHIEVEMENT_CATEGORIES.map((category) => (
+                  <option key={category} value={category}>{category}</option>
+                ))}
+              </select>
+            </label>
+
+            {form.category === OTHER_CATEGORY && (
+              <label className="form-field">
+                <span>Specify Category *</span>
+                <input
+                  type="text"
+                  name="otherCategoryDetail"
+                  value={form.otherCategoryDetail}
+                  onChange={handleChange}
+                  placeholder="Describe the category"
+                  required
+                />
+              </label>
+            )}
+
+            <label className="form-field">
+              <span>Title / Description *</span>
+              <textarea
+                name="title"
+                value={form.title}
+                onChange={handleChange}
+                placeholder="Example: Division Outstanding Teacher Award"
+                rows={3}
                 required
               />
             </label>
-          )}
 
-          <label className="form-control">
-            <span>Title / Description <span className="required">*</span></span>
-            <textarea
-              name="title"
-              value={form.title}
-              onChange={handleChange}
-              placeholder="Example: Division Outstanding Teacher Award"
-              rows={3}
-              required
-            />
-          </label>
+            <label className="form-field">
+              <span>Year *</span>
+              <input
+                type="number"
+                name="year"
+                min="1900"
+                max={new Date().getFullYear() + 1}
+                value={form.year}
+                onChange={handleChange}
+                placeholder="2023"
+                required
+              />
+            </label>
 
-          <label className="form-control">
-            <span>Year <span className="required">*</span></span>
-            <input
-              type="number"
-              name="year"
-              min="1900"
-              max={new Date().getFullYear() + 1}
-              value={form.year}
-              onChange={handleChange}
-              placeholder="2023"
-              required
-            />
-          </label>
+            <label className="form-field">
+              <span>Role / Contribution</span>
+              <textarea
+                name="roleContribution"
+                value={form.roleContribution}
+                onChange={handleChange}
+                placeholder="Example: Mentored 5 beginning teachers"
+                rows={3}
+              />
+            </label>
 
-          <label className="form-control">
-            <span>Role / Contribution</span>
-            <textarea
-              name="roleContribution"
-              value={form.roleContribution}
-              onChange={handleChange}
-              placeholder="Example: Mentored 5 beginning teachers"
-              rows={3}
-            />
-          </label>
+            <label className="form-field">
+              <span>Level</span>
+              <select
+                name="level"
+                value={form.level}
+                onChange={handleChange}
+              >
+                <option value="">Select level (optional)</option>
+                {ACHIEVEMENT_LEVELS.map((level) => (
+                  <option key={level} value={level}>{level}</option>
+                ))}
+              </select>
+            </label>
 
-          <label className="form-control">
-            <span>Level</span>
-            <select
-              name="level"
-              value={form.level}
-              onChange={handleChange}
-            >
-              <option value="">Select level (optional)</option>
-              {ACHIEVEMENT_LEVELS.map((level) => (
-                <option key={level} value={level}>{level}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="form-control">
-            <span>Evidence (Google Drive Link) <span className="required">*</span></span>
-            <input
-              type="url"
-              name="evidenceLink"
-              value={form.evidenceLink}
-              onChange={handleChange}
-              placeholder="https://drive.google.com/..."
-              required
-            />
-            <small className="field-hint">
-              Examples: award certificate, research output, innovation photos, coaching logs, or LAC session documents.
-            </small>
-          </label>
+            <label className="form-field">
+              <span>Evidence (Google Drive Link) *</span>
+              <input
+                type="url"
+                name="evidenceLink"
+                value={form.evidenceLink}
+                onChange={handleChange}
+                placeholder="https://drive.google.com/..."
+                required
+              />
+              <small className="field-hint">
+                Examples: award certificate, research output, innovation photos, coaching logs, or LAC session documents.
+              </small>
+            </label>
+          </div>
 
           <div className="form-actions">
             <button type="button" className="secondary-btn" onClick={resetForm} disabled={saving}>
@@ -261,21 +272,26 @@ export default function Achievements() {
             </button>
           </div>
         </form>
-      </div>
+      </section>
 
-      <div className="achievement-card">
-        <h2 className="achievement-title">Submitted Achievements</h2>
-        <p className="achievement-hint subtle">
-          Only records marked Rejected can be edited or deleted.
-          {hasRejectedRecords ? " Select a rejected entry to make changes." : " Await the review decision before updating."}
-        </p>
+      <section className="achievement-records">
+        <div className="section-header">
+          <div>
+            <h2>Submitted Achievements</h2>
+            <p className="hint-text">
+              Only rejected entries can be deleted. Use View Details to see reviewer notes.
+            </p>
+          </div>
+          {hasRejectedRecords && <span className="badge warning">Action needed</span>}
+        </div>
+
         {loading ? (
-          <p>Loading submissions…</p>
+          <p className="loading-text">Loading submissions…</p>
         ) : resolvedAchievements.length === 0 ? (
           <p className="empty-state">No achievements submitted yet.</p>
         ) : (
-          <div className="achievement-table-wrapper">
-            <table className="achievement-table">
+          <div className="records-table-wrapper">
+            <table className="records-table">
               <thead>
                 <tr>
                   <th>Category</th>
@@ -299,7 +315,7 @@ export default function Achievements() {
                       <td>{achievement.year}</td>
                       <td>{achievement.level || "--"}</td>
                       <td>
-                        <span className={`status-pill status-${statusLabel.toLowerCase()}`}>
+                        <span className={`status-badge small ${`status-${statusLabel.toLowerCase()}`}`}>
                           {statusLabel.toUpperCase()}
                         </span>
                         {achievement.reviewerComments && (
@@ -337,7 +353,7 @@ export default function Achievements() {
             </table>
           </div>
         )}
-      </div>
+      </section>
       {evidence.modal}
     </div>
   );

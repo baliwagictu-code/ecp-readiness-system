@@ -2,6 +2,7 @@ import "./Login.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { setAuthSession } from "../../services/authStorage";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -22,14 +23,8 @@ export default function Login() {
 
       const user = res.data.user;
 
-      // Save session data
-      localStorage.setItem("userEmail", user.email);
-      localStorage.setItem("userId", user.id);     // ⭐ critical
-      localStorage.setItem("role", user.role);
-      localStorage.setItem("token", res.data.token);
-      if (user.positionCode) {
-        localStorage.setItem("currentPositionCode", user.positionCode);
-      }
+      // Save session data (tab-scoped)
+      setAuthSession(user, res.data.token);
 
       // Redirect based on role
       if (user.role === "teacher") navigate("/dashboard");

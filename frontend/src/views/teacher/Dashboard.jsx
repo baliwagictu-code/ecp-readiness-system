@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { POSITION_TITLE_OPTIONS, getPositionLabel } from "../../constants/positionTitles";
 import { getReadiness } from "../../services/readinessApi";
+import { getAuthEmail } from "../../services/authStorage";
 
 const ipcrfData = [
   { year: "2021", rating: 4.1 },
@@ -38,8 +39,11 @@ function humanizeMissing(text) {
 }
 
 export default function Dashboard() {
-  const userEmail = localStorage.getItem("userEmail") || "Teacher";
-  const savedTarget = useMemo(() => localStorage.getItem("readinessTargetPosition") || POSITION_TITLE_OPTIONS[0]?.value || "", []);
+  const userEmail = getAuthEmail() || "Teacher";
+  const savedTarget = useMemo(
+    () => sessionStorage.getItem("readinessTargetPosition") || POSITION_TITLE_OPTIONS[0]?.value || "",
+    []
+  );
   const [targetPosition] = useState(savedTarget);
   const [readiness, setReadiness] = useState(null);
   const [loading, setLoading] = useState(false);

@@ -1,5 +1,6 @@
 import "./ReadinessChecker.css";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { ResponsiveContainer, RadialBarChart, RadialBar, PolarAngleAxis } from "recharts";
 import {
@@ -10,6 +11,7 @@ import {
   evaluateTargetSelection
 } from "../../constants/positionTitles";
 import { getReadiness } from "../../services/readinessApi";
+import { getCurrentPositionCode, setCurrentPositionCode } from "../../services/authStorage";
 
 function percent(value) {
   const numeric = Number(value);
@@ -45,11 +47,15 @@ function adjectivalReadiness(percentValue) {
 
 export default function ReadinessChecker() {
   const storedCurrentPosition = useMemo(
-    () => localStorage.getItem("currentPositionCode") || "",
+    () => getCurrentPositionCode(),
     []
   );
   const storedConfirmedTarget = useMemo(
-    () => localStorage.getItem("readinessTargetPosition") || "",
+    () => sessionStorage.getItem("readinessTargetPosition") || "",
+    []
+  );
+  const storedCooldown = useMemo(
+    () => Number(sessionStorage.getItem("readinessConfirmCooldownUntil")) || 0,
     []
   );
 
@@ -63,10 +69,13 @@ export default function ReadinessChecker() {
   const [confirmedTarget, setConfirmedTarget] = useState(storedConfirmedTarget || defaultTarget);
   const [activeTarget, setActiveTarget] = useState(storedConfirmedTarget || defaultTarget);
   const hasUserConfirmedRef = useRef(Boolean(storedConfirmedTarget));
+  const [confirmCooldownUntil, setConfirmCooldownUntil] = useState(storedCooldown);
   const [readiness, setReadiness] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showDisclaimer, setShowDisclaimer] = useState(false);
+  const [showConfirmRule, setShowConfirmRule] = useState(true);
+  const navigate = useNavigate();
 
   const validation = useMemo(
     () => evaluateTargetSelection(currentPosition, proposedTarget),
@@ -103,7 +112,7 @@ export default function ReadinessChecker() {
 
         if (serverPosition && serverPosition !== currentPosition) {
           setCurrentPosition(serverPosition);
-          localStorage.setItem("currentPositionCode", serverPosition);
+          setCurrentPositionCode(serverPosition);
         }
       } catch (err) {
         if (cancelled) return;
@@ -123,9 +132,20 @@ export default function ReadinessChecker() {
     };
   }, [activeTarget]);
 
+  useEffect(() => {
+    if (confirmCooldownUntil && Date.now() >= confirmCooldownUntil) {
+      setConfirmCooldownUntil(0);
+      sessionStorage.removeItem("readinessConfirmCooldownUntil");
+    }
+  }, [confirmCooldownUntil]);
+
   const breakdown = useMemo(() => (Array.isArray(readiness?.breakdown) ? readiness.breakdown : []), [readiness]);
   const missingItems = useMemo(() => readiness?.missing || [], [readiness]);
   const recommendations = useMemo(() => readiness?.recommendations || [], [readiness]);
+  const filteredRecommendations = useMemo(
+    () => recommendations.filter((item) => !/achievement/i.test(item || "")),
+    [recommendations]
+  );
   const qualificationStatus = readiness?.qualification_status || "NOT_QUALIFIED";
   const isQualified = qualificationStatus === "QUALIFIED";
 
@@ -139,7 +159,23 @@ export default function ReadinessChecker() {
     setActiveTarget(proposedTarget);
   }, [proposedTarget]);
 
+  function resolveNeedLink(text) {
+    if (!text) return null;
+    const lower = text.toLowerCase();
+    if (lower.includes("education")) return { path: "/education", label: "Education" };
+    if (lower.includes("experience")) return { path: "/experience", label: "Experience" };
+    if (lower.includes("training")) return { path: "/training", label: "Training" };
+    if (lower.includes("eligibility")) return { path: "/eligibility", label: "Eligibility" };
+    if (lower.includes("performance") || lower.includes("ipcrf")) return { path: "/ipcrf", label: "IPCRF" };
+    if (lower.includes("achievement")) return { path: "/achievements", label: "Achievements" };
+    return null;
+  }
+
   function handleConfirmTarget() {
+    if (confirmCooldownUntil && Date.now() < confirmCooldownUntil) {
+      toast.warn(`You can confirm a target once per day. Next reset: ${new Date(confirmCooldownUntil).toLocaleString()}`);
+      return;
+    }
     if (!validation.isValid) {
       toast.warn("Please address the target warnings before confirming.");
       return;
@@ -147,7 +183,12 @@ export default function ReadinessChecker() {
 
     setConfirmedTarget(proposedTarget);
     setActiveTarget(proposedTarget);
-    localStorage.setItem("readinessTargetPosition", proposedTarget);
+    sessionStorage.setItem("readinessTargetPosition", proposedTarget);
+    const nextReset = new Date();
+    nextReset.setHours(24, 0, 0, 0);
+    const resetTs = nextReset.getTime();
+    setConfirmCooldownUntil(resetTs);
+    sessionStorage.setItem("readinessConfirmCooldownUntil", String(resetTs));
     hasUserConfirmedRef.current = true;
     toast.success("Target position updated.");
   }
@@ -156,7 +197,7 @@ export default function ReadinessChecker() {
     setProposedTarget(defaultTarget);
     setConfirmedTarget(defaultTarget);
     setActiveTarget(defaultTarget);
-    localStorage.setItem("readinessTargetPosition", defaultTarget);
+    sessionStorage.setItem("readinessTargetPosition", defaultTarget);
     hasUserConfirmedRef.current = false;
   }
 
@@ -164,6 +205,14 @@ export default function ReadinessChecker() {
     <div className="readiness-container">
       <h1 className="readiness-title">Promotion Readiness Check</h1>
       <p className="readiness-subtitle">Choose a target position and review your eligibility requirements and readiness score.</p>
+
+      {showConfirmRule && (
+        <div className="confirm-rule-alert">
+          <span className="confirm-rule-text">You can confirm a target position once per day. The limit resets daily.</span>
+          <button type="button" onClick={() => setShowConfirmRule(false)} aria-label="Dismiss confirmation rule">×</button>
+        </div>
+      )}
+
       <div className="readiness-disclaimer">
         <span className="disclaimer-badge">Notice</span>
         <span className="disclaimer-text">
@@ -225,7 +274,7 @@ export default function ReadinessChecker() {
                 type="button"
                 className="primary-btn"
                 onClick={handleConfirmTarget}
-                disabled={!validation.isValid || proposedTarget === confirmedTarget}
+                disabled={!validation.isValid || proposedTarget === confirmedTarget || (confirmCooldownUntil && Date.now() < confirmCooldownUntil)}
               >
                 Confirm target
               </button>
@@ -285,7 +334,9 @@ export default function ReadinessChecker() {
         {!loading && breakdown.map((item) => (
           <div className="req-card" key={item.key || item.label}>
             <h4>{item.label}</h4>
-            <p className="req-value">{item.value} / {item.required}</p>
+            <p className="req-value">
+              {item.key === "achievement" ? item.value : `${item.value} / ${item.required}`}
+            </p>
             <div className="req-progress">
               <div
                 className="req-progress-fill"
@@ -305,7 +356,22 @@ export default function ReadinessChecker() {
           ) : (
             <ul>
               {missingItems.map((item, index) => (
-                <li key={index}>{humanizeMissing(item)}</li>
+                <li key={index}>
+                  {(() => {
+                    const label = humanizeMissing(item);
+                    const link = resolveNeedLink(item);
+                    if (!link) return label;
+                    return (
+                      <>
+                        {label}
+                        {" "}
+                        <button type="button" className="need-link" onClick={() => navigate(link.path)}>
+                          Go to {link.label}
+                        </button>
+                      </>
+                    );
+                  })()}
+                </li>
               ))}
             </ul>
           )}
@@ -313,12 +379,26 @@ export default function ReadinessChecker() {
 
         <div className="recommendation-card">
           <h2 className="section-title">Recommendations</h2>
-          {recommendations.length === 0 ? (
+          {filteredRecommendations.length === 0 ? (
             <p className="empty-state">Recommendations will appear once readiness is computed.</p>
           ) : (
             <ul>
-              {recommendations.map((item, index) => (
-                <li key={index}>{item}</li>
+              {filteredRecommendations.map((item, index) => (
+                <li key={index}>
+                  {(() => {
+                    const link = resolveNeedLink(item);
+                    if (!link) return item;
+                    return (
+                      <>
+                        {item}
+                        {" "}
+                        <button type="button" className="need-link" onClick={() => navigate(link.path)}>
+                          Go to {link.label}
+                        </button>
+                      </>
+                    );
+                  })()}
+                </li>
               ))}
             </ul>
           )}

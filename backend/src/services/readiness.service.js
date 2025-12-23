@@ -379,19 +379,23 @@ async function evaluateReadiness({ teacherId, targetPositionCode }) {
       contribution: educationScore * (weights.education || 0),
       value: Number((educationScore * 100).toFixed(0)),
       required: 100
-    },
-    {
-      key: "achievement",
-      label: "Achievements",
-      score: achievementScore,
-      weight: weights.achievement || 0,
-      contribution: achievementScore * (weights.achievement || 0),
-      value: metrics.achievementPoints,
-      required: ACHIEVEMENT_POINTS.maxPoints
     }
   ];
 
-  const readinessScore = Number((breakdown.reduce((sum, item) => sum + item.contribution, 0) * 100).toFixed(2));
+  const baseScore = breakdown.reduce((sum, item) => sum + item.contribution, 0); // 0-1
+  const achievementBonus = achievementScore * (DEFAULT_CAPS.achievementBonusMax || 0); // percent bonus
+  const readinessScore = Number((baseScore * 100 + achievementBonus).toFixed(2));
+
+  breakdown.push({
+    key: "achievement",
+    label: "Achievements (bonus)",
+    score: achievementScore,
+    weight: 0,
+    contribution: achievementBonus / 100,
+    value: metrics.achievementPoints,
+    required: ACHIEVEMENT_POINTS.maxPoints,
+    bonus: achievementBonus
+  });
 
   const recommendations = [];
   breakdown.forEach((item) => {
@@ -413,7 +417,9 @@ async function evaluateReadiness({ teacherId, targetPositionCode }) {
   baseResponse.breakdown = breakdown;
   baseResponse.recommendations = recommendations;
   baseResponse.missing = [];
-  baseResponse.explanation.push("All qualification gates passed. Readiness score computed using configured weights.");
+  baseResponse.explanation.push(
+    "All qualification gates passed. Base readiness is derived from weighted Performance, Experience, Training, and Education. Achievements add up to a 5% bonus on top of the base score."
+  );
 
   return baseResponse;
 }

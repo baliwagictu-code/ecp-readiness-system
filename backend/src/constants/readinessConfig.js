@@ -9,7 +9,8 @@ const DEFAULT_CAPS = {
   trainingHours: 40,
   achievementPoints: 20,
   educationExcessUnitsThreshold: 18,
-  minIpcrfRecords: 3
+  minIpcrfRecords: 3,
+  achievementBonusMax: 5 // percent bonus cap
 };
 
 // Configuration is grouped to keep both gate requirements and scoring weights together.
@@ -25,7 +26,7 @@ const POSITION_GROUPS = [
       requireEligibility: true,
       minIpcrfRecords: 3
     },
-    weights: { performance: 0.40, experience: 0.20, training: 0.25, education: 0.10, achievement: 0.05 }
+    weights: { performance: 0.45, experience: 0.20, training: 0.25, education: 0.10, achievement: 0 }
   },
   {
     key: "T3_T4",
@@ -38,7 +39,7 @@ const POSITION_GROUPS = [
       requireEligibility: true,
       minIpcrfRecords: 3
     },
-    weights: { performance: 0.35, experience: 0.25, training: 0.20, education: 0.15, achievement: 0.05 }
+    weights: { performance: 0.40, experience: 0.25, training: 0.20, education: 0.15, achievement: 0 }
   },
   {
     key: "T5_T6",
@@ -51,7 +52,7 @@ const POSITION_GROUPS = [
       requireEligibility: true,
       minIpcrfRecords: 3
     },
-    weights: { performance: 0.30, experience: 0.30, training: 0.15, education: 0.20, achievement: 0.05 }
+    weights: { performance: 0.35, experience: 0.30, training: 0.15, education: 0.20, achievement: 0 }
   },
   {
     key: "T7",
@@ -64,7 +65,7 @@ const POSITION_GROUPS = [
       requireEligibility: true,
       minIpcrfRecords: 3
     },
-    weights: { performance: 0.25, experience: 0.35, training: 0.10, education: 0.25, achievement: 0.05 }
+    weights: { performance: 0.25, experience: 0.35, training: 0.15, education: 0.25, achievement: 0 }
   },
   {
     key: "MT1_MT2",
@@ -77,7 +78,7 @@ const POSITION_GROUPS = [
       requireEligibility: true,
       minIpcrfRecords: 3
     },
-    weights: { performance: 0.25, experience: 0.35, training: 0.15, education: 0.20, achievement: 0.05 }
+    weights: { performance: 0.25, experience: 0.40, training: 0.10, education: 0.25, achievement: 0 }
   },
   {
     key: "MT3_MT5",
@@ -90,7 +91,7 @@ const POSITION_GROUPS = [
       requireEligibility: true,
       minIpcrfRecords: 3
     },
-    weights: { performance: 0.20, experience: 0.40, training: 0.10, education: 0.25, achievement: 0.05 }
+    weights: { performance: 0.20, experience: 0.45, training: 0.05, education: 0.30, achievement: 0 }
   }
 ];
 

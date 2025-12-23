@@ -15,6 +15,7 @@ import {
   adminReviewAchievement,
   API_ROOT as ACHIEVEMENTS_API_ROOT
 } from "../../services/achievementsApi";
+import { getAuthToken } from "../../services/authStorage";
 import {
   listAssignmentsForAssessor,
   getTeacherDocumentBundle
@@ -355,7 +356,7 @@ export default function AssignedTeachers() {
       await axios.put(
         `/api/ipcrf/${id}/approve`,
         {},
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+        { headers: { Authorization: `Bearer ${getAuthToken()}` } }
       );
       toast.success("Performance record approved");
       await refreshSilently();
@@ -373,7 +374,7 @@ export default function AssignedTeachers() {
       await axios.put(
         `/api/ipcrf/${id}/reject`,
         { admin_notes: notes },
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+        { headers: { Authorization: `Bearer ${getAuthToken()}` } }
       );
       toast.success("Performance record rejected");
       await refreshSilently();

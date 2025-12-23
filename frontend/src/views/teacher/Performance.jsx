@@ -9,6 +9,7 @@ import {
   deletePerformanceRecord,
   API_ROOT
 } from "../../services/performanceApi";
+import { getAuthUserId } from "../../services/authStorage";
 
 const INITIAL_FORM = {
   year: "",
@@ -55,7 +56,7 @@ export default function Performance() {
   const [deletingId, setDeletingId] = useState(null);
   const evidence = useEvidenceViewer();
 
-  const teacherId = localStorage.getItem("userId");
+  const teacherId = getAuthUserId();
 
   useEffect(() => {
     refreshRecords();

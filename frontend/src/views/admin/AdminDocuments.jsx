@@ -32,6 +32,7 @@ import {
 } from "../../services/documentAssignmentsApi";
 import { listTeachers as listTeachersApi } from "../../services/adminTeacherApi";
 import { getPositionLabel } from "../../constants/positionTitles";
+import { getAuthToken } from "../../services/authStorage";
 
 const SECTION_FILTERS = [
   { key: "education", label: "Education" },
@@ -322,7 +323,8 @@ export default function AdminDocuments() {
       if (showSpinner) {
         setLoading(true);
       }
-      const headers = { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } };
+      const authToken = getAuthToken();
+      const headers = authToken ? { headers: { Authorization: `Bearer ${authToken}` } } : {};
       const [
         educationRes,
         eligibilityRes,
@@ -564,7 +566,7 @@ export default function AdminDocuments() {
       await axios.put(
         `/api/ipcrf/${id}/approve`,
         {},
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+        { headers: { Authorization: `Bearer ${getAuthToken()}` } }
       );
       toast.success("Performance record approved");
       loadDocuments({ preserveScroll: true });
@@ -582,7 +584,7 @@ export default function AdminDocuments() {
       await axios.put(
         `/api/ipcrf/${id}/reject`,
         { admin_notes: notes },
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+        { headers: { Authorization: `Bearer ${getAuthToken()}` } }
       );
       toast.success("Performance record rejected");
       loadDocuments({ preserveScroll: true });
@@ -624,7 +626,7 @@ export default function AdminDocuments() {
     try {
       setMetricsSubmitting(true);
       const payload = formToMetricsPayload(metricsModal.form);
-      const headers = { Authorization: `Bearer ${localStorage.getItem("token")}` };
+      const headers = { Authorization: `Bearer ${getAuthToken()}` };
       await axios.put(`/api/ipcrf/${metricsModal.record.id}/metrics`, payload, { headers });
       toast.success("IPCRF metrics updated");
       closeMetricsModal();
