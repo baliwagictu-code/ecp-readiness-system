@@ -19,6 +19,10 @@ app.use("/api", require("./src/routes/education.routes"));
 app.use("/api", require("./src/routes/eligibility.routes"));
 app.use("/api", require("./src/routes/training.routes"));
 app.use("/api", require("./src/routes/experience.routes"));
+app.use("/api", require("./src/routes/announcements.routes"));
+app.use("/api", require("./src/routes/announcementapplications.routes"));
+app.use("/api", require("./src/routes/positions.routes"));
+app.use("/api/readiness", require("./src/routes/readiness.routes"));
 app.use(
   "/api/document-assignments",
   require("./src/routes/documentassignments.routes")

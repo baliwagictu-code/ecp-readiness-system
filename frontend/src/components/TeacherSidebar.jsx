@@ -9,7 +9,8 @@ import {
   FiCheckCircle,
   FiFolderPlus,
   FiTrendingUp,
-  FiChevronDown
+  FiChevronDown,
+  FiBell
 } from "react-icons/fi";
 import { useEffect, useMemo, useState } from "react";
 import ConfirmModal from "./ConfirmModal";
@@ -31,15 +32,29 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
     () => DOCUMENT_CATEGORIES.filter((category) => category.available && category.path).map((category) => category.path),
     []
   );
-  const initialDocumentsOpen = documentPaths.some((path) => location.pathname.startsWith(path));
-  const [documentsOpen, setDocumentsOpen] = useState(initialDocumentsOpen);
-  const isDocumentsActive = documentPaths.some((path) => location.pathname.startsWith(path));
+  const shouldOpenDocuments = useMemo(
+    () => documentPaths.some((path) => location.pathname.startsWith(path)),
+    [documentPaths, location.pathname]
+  );
+  const [documentsOpen, setDocumentsOpen] = useState(shouldOpenDocuments);
+  const isDocumentsActive = shouldOpenDocuments;
 
   useEffect(() => {
-    if (documentPaths.some((path) => location.pathname.startsWith(path))) {
-      setDocumentsOpen(true);
+    if (!shouldOpenDocuments) {
+      return;
     }
-  }, [location.pathname, documentPaths]);
+
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        setDocumentsOpen((prev) => (prev ? prev : true));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldOpenDocuments]);
 
 
   return (
@@ -60,6 +75,13 @@ export default function TeacherSidebar({ collapsed, setCollapsed }) {
           <Link to="/dashboard" className="menu-link">
             <FiHome className="icon" />
             {!collapsed && <span className="label">Dashboard</span>}
+          </Link>
+        </li>
+
+        <li title="Announcements" className={location.pathname === "/announcements" ? "active" : ""}>
+          <Link to="/announcements" className="menu-link">
+            <FiBell className="icon" />
+            {!collapsed && <span className="label">Announcements</span>}
           </Link>
         </li>
 

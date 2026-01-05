@@ -13,6 +13,22 @@
   color: #555;
 }
 
+.dashboard-loading,
+.dashboard-error {
+  margin-top: 16px;
+  font-size: 14px;
+}
+
+.dashboard-loading {
+  color: #4b5563;
+  font-style: italic;
+}
+
+.dashboard-error {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
 /* Grid Cards */
 .dashboard-grid {
   margin-top: 25px;
@@ -46,6 +62,21 @@
   color: #0a7d40;
 }
 
+.card-value.status-warn {
+  color: #b45309;
+}
+
+.card-value.status-poor {
+  color: #b91c1c;
+}
+
+.card-hint {
+  font-size: 13px;
+  color: #6b7280;
+  display: block;
+  margin-top: 2px;
+}
+
 .card-btn {
   margin-top: auto;
   background: #1e4c8a;
@@ -54,6 +85,77 @@
   text-align: center;
   border-radius: 8px;
   text-decoration: none;
+}
+
+.action-grid {
+  margin-top: 24px;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+
+.action-card {
+  background: #fff;
+  padding: 20px;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.action-list {
+  margin: 0;
+  padding-left: 18px;
+  color: #374151;
+}
+
+.action-list li {
+  margin-bottom: 8px;
+  position: relative;
+}
+
+.action-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #e0e7ff;
+  color: #1e3a8a;
+}
+
+.action-badge--pending,
+.action-badge--submitted,
+.action-badge--processing {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.action-badge--returned,
+.action-badge--rejected {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.action-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.action-empty {
+  margin: 0;
+  color: #6b7280;
+  font-style: italic;
+}
+
+.action-ok {
+  margin: 0;
+  color: #047857;
+  font-weight: 600;
 }
 
 /* Sections */

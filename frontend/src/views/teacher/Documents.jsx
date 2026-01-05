@@ -111,11 +111,110 @@ export default function Documents() {
     () => existingDocs.filter(doc => !docTypes.some(dt => dt.docType === doc.docType)),
     [existingDocs, docTypes]
   );
+  const docTypeLabels = useMemo(() => {
+    const map = {};
+    docTypes.forEach((type) => {
+      map[type.docType] = type.label || type.docType;
+    });
+    return map;
+  }, [docTypes]);
+  const missingTypes = useMemo(
+    () => activeTypes.filter((type) => !existingDocs.some((doc) => doc.docType === type.docType)),
+    [activeTypes, existingDocs]
+  );
+  const pendingDocs = useMemo(
+    () =>
+      existingDocs.filter((doc) => {
+        const status = (doc.status || "").toString().trim().toLowerCase();
+        if (!status) return false;
+        if (["approved", "rejected", "returned"].includes(status)) {
+          return false;
+        }
+        return true;
+      }),
+    [existingDocs]
+  );
+  const needsAttentionDocs = useMemo(
+    () =>
+      existingDocs.filter((doc) => {
+        const status = (doc.status || "").toString().trim().toLowerCase();
+        return ["rejected", "returned"].includes(status);
+      }),
+    [existingDocs]
+  );
+  const maxFeedbackLength = 120;
 
   return (
     <div className="documents-container">
       <h1>Required Documents</h1>
       <p className="subtitle">Submit Google Drive links for each document</p>
+
+      {!loading && (
+        <section className="documents-summary">
+          <div className="documents-summary-card">
+            <h2>Submission Overview</h2>
+
+            <div className="summary-section">
+              <h3>Missing submissions</h3>
+              {missingTypes.length ? (
+                <ul className="summary-list">
+                  {missingTypes.map((type) => (
+                    <li key={`missing-${type.docType}`}>{type.label || type.docType}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="summary-ok">No missing submissions.</p>
+              )}
+            </div>
+
+            <div className="summary-section">
+              <h3>Awaiting approval</h3>
+              {pendingDocs.length ? (
+                <ul className="summary-list">
+                  {pendingDocs.map((doc) => {
+                    const statusKey = (doc.status || "pending").toString().trim().toLowerCase().replace(/\s+/g, "-") || "pending";
+                    const statusLabel = doc.status ? doc.status.toUpperCase() : "PENDING";
+                    return (
+                      <li key={`pending-${doc.id || doc.docType}`}>
+                        {docTypeLabels[doc.docType] || doc.docType}
+                        <span className={`summary-badge summary-badge--${statusKey}`}>{statusLabel}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="summary-ok">No submissions are awaiting review.</p>
+              )}
+            </div>
+
+            <div className="summary-section">
+              <h3>Needs updates</h3>
+              {needsAttentionDocs.length ? (
+                <ul className="summary-list">
+                  {needsAttentionDocs.map((doc) => {
+                    const statusKey = (doc.status || "rejected").toString().trim().toLowerCase().replace(/\s+/g, "-") || "rejected";
+                    const statusLabel = doc.status ? doc.status.toUpperCase() : "NEEDS UPDATE";
+                    const feedback = (doc.adminFeedback || "").trim();
+                    const displayFeedback =
+                      feedback && feedback.length > maxFeedbackLength
+                        ? `${feedback.slice(0, maxFeedbackLength).trim()}…`
+                        : feedback;
+                    return (
+                      <li key={`needs-${doc.id || doc.docType}`}>
+                        {docTypeLabels[doc.docType] || doc.docType}
+                        <span className={`summary-badge summary-badge--${statusKey}`}>{statusLabel}</span>
+                        {displayFeedback && <span className="summary-note">{displayFeedback}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="summary-ok">Nothing needs attention right now.</p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="documents-form">
 

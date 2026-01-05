@@ -7,6 +7,7 @@ import {
   deleteIER,
   setIERRemark
 } from "../../services/ierApi";
+import { listPositions } from "../../services/positionsApi";
 
 function formatDate(value) {
   if (!value) return "--";
@@ -44,9 +45,30 @@ export default function AdminIER() {
   const [detailModal, setDetailModal] = useState(null);
   const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
   const [removingId, setRemovingId] = useState(null);
+  const [positionOptions, setPositionOptions] = useState([]);
+  const [positionOptionsLoading, setPositionOptionsLoading] = useState(false);
 
   useEffect(() => {
     loadEntries();
+  }, []);
+
+  useEffect(() => {
+    async function loadPositionOptions() {
+      try {
+        setPositionOptionsLoading(true);
+        const response = await listPositions();
+        const data = Array.isArray(response.data) ? response.data : [];
+        setPositionOptions(data);
+      } catch (error) {
+        console.error("positions list", error);
+        const message = error?.response?.data?.message || "Failed to load positions";
+        toast.error(message);
+      } finally {
+        setPositionOptionsLoading(false);
+      }
+    }
+
+    loadPositionOptions();
   }, []);
 
   async function loadEntries() {
@@ -65,10 +87,10 @@ export default function AdminIER() {
     }
   }
 
-  const positions = useMemo(() => {
+  const legacyPositions = useMemo(() => {
     const set = new Set();
     entries.forEach((entry) => {
-      if (entry.targetPosition) {
+      if (!entry.positionId && entry.targetPosition) {
         set.add(entry.targetPosition);
       }
     });
@@ -93,7 +115,14 @@ export default function AdminIER() {
       }
 
       if (filters.position !== "all") {
-        if ((entry.targetPosition || "").toLowerCase() !== filters.position.toLowerCase()) {
+        const selected = filters.position;
+        const numericId = Number(selected);
+        if (!Number.isNaN(numericId) && selected) {
+          const entryPositionId = entry.positionId || entry.position?.id;
+          if (entryPositionId !== numericId) {
+            return false;
+          }
+        } else if ((entry.targetPosition || "").toLowerCase() !== selected.toLowerCase()) {
           return false;
         }
       }
@@ -124,23 +153,38 @@ export default function AdminIER() {
 
   const groupedEntries = useMemo(() => {
     const map = new Map();
+
     filteredEntries.forEach((entry) => {
-      const key = entry.targetPosition || "Unspecified Position";
+      const positionRecord = entry.position || null;
+      const label = positionRecord
+        ? `${positionRecord.title}${positionRecord.code ? ` (${positionRecord.code})` : ""}`
+        : entry.targetPosition || "Unspecified Position";
+      const key = positionRecord ? `position-${positionRecord.id}` : `legacy-${label.toLowerCase()}`;
+      const order = positionRecord?.displayOrder ?? 9999;
+
       if (!map.has(key)) {
-        map.set(key, []);
+        map.set(key, { key, label, order, items: [] });
       }
-      map.get(key).push(entry);
+
+      map.get(key).items.push(entry);
     });
 
-    return Array.from(map.entries()).map(([position, items]) => {
-      const sorted = [...items].sort((a, b) => {
-        if (a.applicationYear !== b.applicationYear) {
-          return b.applicationYear - a.applicationYear;
+    return Array.from(map.values())
+      .map((group) => ({
+        ...group,
+        items: [...group.items].sort((a, b) => {
+          if (a.applicationYear !== b.applicationYear) {
+            return b.applicationYear - a.applicationYear;
+          }
+          return a.sequenceNumber - b.sequenceNumber;
+        })
+      }))
+      .sort((a, b) => {
+        if (a.order !== b.order) {
+          return a.order - b.order;
         }
-        return a.sequenceNumber - b.sequenceNumber;
+        return a.label.localeCompare(b.label);
       });
-      return [position, sorted];
-    });
   }, [filteredEntries]);
 
   function updateFilter(key, value) {
@@ -236,10 +280,18 @@ export default function AdminIER() {
           className="ier-select"
           value={filters.position}
           onChange={(event) => updateFilter("position", event.target.value)}
+          disabled={positionOptionsLoading && !positionOptions.length}
         >
           <option value="all">All Positions</option>
-          {positions.map((position) => (
-            <option key={position} value={position}>{position}</option>
+          {positionOptions.map((position) => (
+            <option key={position.id} value={String(position.id)}>
+              {position.title}{position.code ? ` (${position.code})` : ""}
+            </option>
+          ))}
+          {legacyPositions.map((label) => (
+            <option key={`legacy-${label}`} value={label}>
+              {label} (legacy)
+            </option>
           ))}
         </select>
 
@@ -283,11 +335,11 @@ export default function AdminIER() {
         )}
       </div>
 
-      {!loading && groupedEntries.map(([position, items]) => (
-        <section key={position} className="ier-section">
+      {!loading && groupedEntries.map((group) => (
+        <section key={group.key} className="ier-section">
           <header className="ier-section-header">
-            <h2>{position}</h2>
-            <span>{items.length} teacher{items.length === 1 ? "" : "s"}</span>
+            <h2>{group.label}</h2>
+            <span>{group.items.length} teacher{group.items.length === 1 ? "" : "s"}</span>
           </header>
 
           <div className="ier-table-wrapper">
@@ -307,7 +359,7 @@ export default function AdminIER() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((entry) => {
+                {group.items.map((entry) => {
                   const remarkStatus = entry.remarkStatus || "pending";
                   const educationSummary = entry.selectedEducation
                     ? `${entry.selectedEducation.level || ""} ${entry.selectedEducation.degreeTitle || ""}`.trim()
@@ -426,6 +478,13 @@ export default function AdminIER() {
                     <div>
                       <span className="ier-detail-label">Teacher</span>
                       <strong>{detailModal.data.entry.teacher?.email || "--"}</strong>
+                    </div>
+                    <div>
+                      <span className="ier-detail-label">Target Position</span>
+                      <strong>
+                        {detailModal.data.entry.position?.title || detailModal.data.entry.targetPosition || "--"}
+                        {detailModal.data.entry.position?.code ? ` (${detailModal.data.entry.position.code})` : ""}
+                      </strong>
                     </div>
                     <div>
                       <span className="ier-detail-label">Remark Status</span>

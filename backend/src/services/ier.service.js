@@ -6,7 +6,8 @@ const {
   TeacherTraining,
   TeacherExperience,
   TeacherEligibility,
-  User
+  User,
+  Position
 } = require("../models");
 const { calculateYears } = require("../models/teacherexperience");
 const documentActionLogService = require("./documentactionlogs.service");
@@ -128,7 +129,7 @@ exports.createEntry = async (req, res) => {
   const {
     teacherId,
     gradeLevel,
-    targetPosition,
+    positionId,
     applicationYear,
     educationId,
     trainingId,
@@ -143,6 +144,15 @@ exports.createEntry = async (req, res) => {
   const teacher = await User.findByPk(teacherId);
   if (!teacher) {
     return res.status(404).json({ message: "Teacher not found" });
+  }
+
+  if (!positionId) {
+    return res.status(400).json({ message: "positionId is required" });
+  }
+
+  const position = await Position.findOne({ where: { id: positionId, isActive: true } });
+  if (!position) {
+    return res.status(404).json({ message: "Position not found or inactive" });
   }
 
   const existing = await TeacherIER.findOne({ where: { teacherId } });
@@ -200,7 +210,7 @@ exports.createEntry = async (req, res) => {
 
     const applicationCode = buildApplicationCode({
       gradeLevel,
-      targetPosition,
+      targetPosition: position.code,
       applicationYear: normalizedYear,
       sequenceNumber
     });
@@ -209,7 +219,8 @@ exports.createEntry = async (req, res) => {
       {
         teacherId,
         gradeLevel: gradeLevel ? gradeLevel.trim() : null,
-        targetPosition: targetPosition ? targetPosition.trim() : null,
+        positionId: position.id,
+        targetPosition: position.title,
         applicationYear: normalizedYear,
         sequenceNumber,
         applicationCode,
@@ -233,7 +244,7 @@ exports.createEntry = async (req, res) => {
         actorRole: req.user.role,
         section: "ier",
         action: "created",
-        details: `Added to IER with application code ${applicationCode}`
+        details: `Added to IER (${position.title}) with application code ${applicationCode}`
       });
     } catch (logError) {
       console.error("IER create log error:", logError);
@@ -251,6 +262,7 @@ exports.listEntries = async (req, res) => {
   try {
     const {
       position,
+      positionId,
       gradeLevel,
       status,
       year,
@@ -261,7 +273,10 @@ exports.listEntries = async (req, res) => {
 
     const where = {};
 
-    if (position) {
+    const numericPositionId = Number(positionId);
+    if (!Number.isNaN(numericPositionId) && positionId) {
+      where.positionId = numericPositionId;
+    } else if (position) {
       where.targetPosition = { [Op.iLike]: `%${position.trim()}%` };
     }
 
@@ -316,6 +331,11 @@ exports.listEntries = async (req, res) => {
         attributes: ["id", "eligibilityType", "prcLicenseNumber", "examinationDate", "rating"]
       },
       {
+        model: Position,
+        as: "position",
+        attributes: ["id", "code", "title", "displayOrder", "isActive"]
+      },
+      {
         model: User,
         as: "remarkAuthor",
         attributes: ["id", "email", "roleId"]
@@ -326,6 +346,7 @@ exports.listEntries = async (req, res) => {
       where,
       include,
       order: [
+        [{ model: Position, as: "position" }, "displayOrder", "ASC"],
         ["targetPosition", "ASC"],
         ["applicationYear", "ASC"],
         ["sequenceNumber", "ASC"]
@@ -341,6 +362,8 @@ exports.listEntries = async (req, res) => {
           entry.applicationCode,
           entry.gradeLevel,
           entry.targetPosition,
+          entry.position?.title,
+          entry.position?.code,
           entry.teacher?.email
         ]
           .filter(Boolean)
@@ -368,6 +391,7 @@ exports.listEntries = async (req, res) => {
           selectedTraining: entry.selectedTraining,
           selectedExperience: entry.selectedExperience,
           selectedEligibility: entry.selectedEligibility,
+          position: entry.position,
           teacher: entry.teacher,
           remarkAuthor: entry.remarkAuthor,
           remarkNote: entry.remarkNote,
@@ -408,6 +432,10 @@ exports.getEntry = async (req, res) => {
       {
         model: TeacherEligibility,
         as: "selectedEligibility"
+      },
+      {
+        model: Position,
+        as: "position"
       },
       {
         model: User,
@@ -535,6 +563,10 @@ exports.getEntryForTeacher = async (req, res) => {
         model: User,
         as: "teacher",
         attributes: ["id", "email", "roleId"]
+      },
+      {
+        model: Position,
+        as: "position"
       }
     ]
   });

@@ -2,7 +2,20 @@ const { Achievement, User, Sequelize } = require("../models");
 const { Op } = Sequelize;
 const documentActionLogService = require("../services/documentactionlogs.service");
 
+const STATUS_OPTIONS = {
+  pending: "Pending",
+  returned: "Returned",
+  approved: "Approved",
+  rejected: "Rejected"
+};
+
 const OTHER_CATEGORY = "Others (Specify)";
+
+function normalizeStatusValue(value) {
+  if (!value) return value;
+  const normalized = STATUS_OPTIONS[String(value).trim().toLowerCase()];
+  return normalized || value;
+}
 
 function assertOwnership(req, achievement) {
   if (req.user.role === "teacher" && achievement.teacherId !== req.user.id) {
@@ -154,7 +167,8 @@ exports.listPendingAchievements = async (req, res) => {
 };
 
 exports.reviewAchievement = async (req, res) => {
-  const { status, reviewer_comments } = req.body;
+  const { reviewer_comments } = req.body;
+  const status = normalizeStatusValue(req.body.status);
   const achievement = await Achievement.findByPk(req.params.id);
 
   if (!achievement) {

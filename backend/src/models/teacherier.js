@@ -35,6 +35,11 @@ module.exports = (sequelize, DataTypes) => {
         foreignKey: "selectedEligibilityId",
         as: "selectedEligibility"
       });
+
+      TeacherIER.belongsTo(models.Position, {
+        foreignKey: "positionId",
+        as: "position"
+      });
     }
   }
 
@@ -57,6 +62,9 @@ module.exports = (sequelize, DataTypes) => {
       sequenceNumber: {
         type: DataTypes.INTEGER,
         allowNull: false
+      },
+      positionId: {
+        type: DataTypes.INTEGER
       },
       gradeLevel: {
         type: DataTypes.STRING

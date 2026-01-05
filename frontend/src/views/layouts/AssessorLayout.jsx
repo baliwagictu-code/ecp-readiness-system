@@ -12,8 +12,24 @@ export default function AssessorLayout() {
   // initialize from localStorage (assessor-specific key)
   useEffect(() => {
     const saved = localStorage.getItem("assessor-sidebar-collapsed");
-    setCollapsed(saved === "true");
+    let cancelled = false;
+
+    Promise.resolve().then(() => {
+      if (cancelled) {
+        return;
+      }
+
+      setCollapsed((prev) => {
+        const next = saved === "true";
+        return prev === next ? prev : next;
+      });
+    });
+
     console.log("AssessorLayout init collapsed:", saved);
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (

@@ -37,14 +37,27 @@ export default function AchievementForm({
   const [files, setFiles] = useState([]);
 
   useEffect(() => {
-    if (defaultValues) {
+    if (!defaultValues) {
+      return;
+    }
+
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) {
+        return;
+      }
+
       setForm({
         ...initialState,
         ...defaultValues,
         dateOfAchievement: defaultValues.dateOfAchievement?.slice(0, 10) || ""
       });
       setFiles([]);
-    }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [defaultValues]);
 
   useEffect(() => {

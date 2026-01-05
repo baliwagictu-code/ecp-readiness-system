@@ -4,25 +4,32 @@ const bcrypt = require("bcrypt");
 
 module.exports = {
   async up(queryInterface) {
-    const { User, Role } = queryInterface.sequelize.models;
     const assessorEmail = "assessor@example.com";
+    const assessorRoleId = "assessor";
 
-    const assessorRole = await Role.findOne({ where: { name: "Assessor" } });
-    if (!assessorRole) {
-      console.error("Assessor role not found. Please run role seeder first.");
+    const existing = await queryInterface.rawSelect(
+      "Users",
+      {
+        where: { email: assessorEmail }
+      },
+      ["id"]
+    );
+
+    if (existing) {
       return;
     }
 
-    await User.findOrCreate({
-      where: { email: assessorEmail },
-      defaults: {
+    const passwordHash = await bcrypt.hash("Assessor123!", 10);
+
+    await queryInterface.bulkInsert("Users", [
+      {
         email: assessorEmail,
-        password: await bcrypt.hash("Assessor123!", 10),
-        roleId: assessorRole.id,
+        passwordHash,
+        roleId: assessorRoleId,
         createdAt: new Date(),
         updatedAt: new Date()
       }
-    });
+    ]);
   },
 
   async down(queryInterface) {

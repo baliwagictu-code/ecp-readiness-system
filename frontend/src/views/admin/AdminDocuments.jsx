@@ -34,6 +34,7 @@ import {
   listIER,
   setIERRemark
 } from "../../services/ierApi";
+import { listPositions } from "../../services/positionsApi";
 
 const SECTION_FILTERS = [
   { key: "education", label: "Education" },
@@ -170,13 +171,33 @@ export default function AdminDocuments() {
   const [assignmentModal, setAssignmentModal] = useState(null);
   const [assignmentActionLoading, setAssignmentActionLoading] = useState(false);
   const [logsModal, setLogsModal] = useState(null);
-  const [ierEntries, setIEREntries] = useState([]);
   const [ierModal, setIERModal] = useState(null);
   const [ierSubmitting, setIERSubmitting] = useState(false);
   const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
+  const [positions, setPositions] = useState([]);
+  const [positionsLoading, setPositionsLoading] = useState(false);
 
   useEffect(() => {
     loadDocuments();
+  }, []);
+
+  useEffect(() => {
+    async function loadPositionsList() {
+      try {
+        setPositionsLoading(true);
+        const response = await listPositions();
+        const data = Array.isArray(response.data) ? response.data : [];
+        setPositions(data);
+      } catch (error) {
+        console.error("positions list", error);
+        const message = error?.response?.data?.message || "Failed to load positions";
+        toast.error(message);
+      } finally {
+        setPositionsLoading(false);
+      }
+    }
+
+    loadPositionsList();
   }, []);
 
   async function loadDocuments() {
@@ -221,7 +242,6 @@ export default function AdminDocuments() {
       });
 
       setAssessors(assessorList);
-      setIEREntries(ierData);
 
       const ierLookup = ierData.reduce((acc, entry) => {
         if (!entry || !entry.teacherId) return acc;
@@ -511,7 +531,7 @@ export default function AdminDocuments() {
       },
       form: {
         gradeLevel: "",
-        targetPosition: "",
+        positionId: "",
         applicationYear: currentYear,
         educationId: approvedEducation[0]?.id || "",
         trainingId: approvedTraining[0]?.id || "",
@@ -543,11 +563,16 @@ export default function AdminDocuments() {
     if (!ierModal) return;
     const {
       teacher,
-      form: { gradeLevel, targetPosition, applicationYear, educationId, trainingId, experienceId, eligibilityId }
+      form: { gradeLevel, positionId, applicationYear, educationId, trainingId, experienceId, eligibilityId }
     } = ierModal;
 
     if (!educationId || !trainingId || !experienceId || !eligibilityId) {
       toast.error("Please select the records to display in the IER.");
+      return;
+    }
+
+    if (!positionId) {
+      toast.error("Select a target position.");
       return;
     }
 
@@ -562,7 +587,7 @@ export default function AdminDocuments() {
       await createIER({
         teacherId: teacher.teacherId,
         gradeLevel,
-        targetPosition,
+        positionId: Number(positionId),
         applicationYear: numericYear,
         educationId,
         trainingId,
@@ -1456,14 +1481,26 @@ export default function AdminDocuments() {
                 </label>
                 <label className="modal-label">
                   Target Position
-                  <input
-                    type="text"
-                    className="modal-input"
-                    value={ierModal.form.targetPosition}
-                    onChange={(event) => handleIERFormChange("targetPosition", event.target.value)}
-                    placeholder="e.g., Master Teacher I"
-                    disabled={ierSubmitting}
-                  />
+                  <select
+                    className="modal-select"
+                    value={ierModal.form.positionId}
+                    onChange={(event) => {
+                      const { value } = event.target;
+                      handleIERFormChange("positionId", value ? Number(value) : "");
+                    }}
+                    disabled={ierSubmitting || positionsLoading}
+                  >
+                    <option value="">Select position</option>
+                    {positions.map((position) => (
+                      <option key={position.id} value={position.id}>
+                        {position.title}{position.code ? ` (${position.code})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  {!positionsLoading && !positions.length && (
+                    <small className="modal-helper">Add positions in the master list to enable selection.</small>
+                  )}
+                  {positionsLoading && <small className="modal-helper">Loading positions...</small>}
                 </label>
                 <label className="modal-label">
                   Application Year

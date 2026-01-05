@@ -17,15 +17,36 @@ module.exports = (sequelize, DataTypes) => {
 
   TeacherDocument.init(
     {
-      teacherId: DataTypes.INTEGER,
-      docType: DataTypes.STRING,
-      driveLink: DataTypes.STRING,
-      status: DataTypes.STRING,
-      adminFeedback: DataTypes.STRING
+      teacherId: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        field: "teacher_id"
+      },
+      docType: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        field: "doc_type"
+      },
+      driveLink: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        field: "drive_link"
+      },
+      status: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        defaultValue: "pending"
+      },
+      adminFeedback: {
+        type: DataTypes.TEXT,
+        field: "admin_feedback"
+      }
     },
     {
       sequelize,
       modelName: "TeacherDocument",
+      tableName: "teacher_documents",
+      underscored: true
     }
   );
 

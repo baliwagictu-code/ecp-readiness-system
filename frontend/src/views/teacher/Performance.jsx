@@ -1,5 +1,5 @@
 import "./Performance.css";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import {
   listPerformanceRecords,
@@ -55,11 +55,7 @@ export default function Performance() {
 
   const teacherId = localStorage.getItem("userId");
 
-  useEffect(() => {
-    refreshRecords();
-  }, []);
-
-  async function refreshRecords() {
+  const refreshRecords = useCallback(async () => {
     if (!teacherId) return;
 
     try {
@@ -74,7 +70,11 @@ export default function Performance() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [teacherId]);
+
+  useEffect(() => {
+    refreshRecords();
+  }, [refreshRecords]);
 
   function resetForm() {
     setForm({ ...INITIAL_FORM });
@@ -330,7 +330,6 @@ export default function Performance() {
                   const reviewStatus = record.status ? record.status.toUpperCase() : "PENDING";
                   const evidenceHref = resolveEvidenceLink(record.file_path);
                   const canEdit = record.status === "rejected";
-                  const canDelete = record.status === "rejected";
 
                   return (
                     <tr key={record.id}>

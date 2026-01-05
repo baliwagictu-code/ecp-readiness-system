@@ -2,6 +2,19 @@ const { TeacherEligibility, User } = require("../models");
 const { REQUIRED_LICENSE_TYPES } = require("../validators/eligibility.validators");
 const documentActionLogService = require("./documentactionlogs.service");
 
+const STATUS_OPTIONS = {
+  pending: "Pending",
+  returned: "Returned",
+  approved: "Approved",
+  rejected: "Rejected"
+};
+
+function normalizeStatusValue(value) {
+  if (!value) return value;
+  const normalized = STATUS_OPTIONS[String(value).trim().toLowerCase()];
+  return normalized || value;
+}
+
 function requireRoles(req, res, ...roles) {
   const allowed = roles.flat();
   if (!allowed.includes(req.user?.role)) {
@@ -113,7 +126,8 @@ exports.adminReviewEligibility = async (req, res) => {
       return res.status(404).json({ message: "Eligibility record not found" });
     }
 
-    const { status, reviewerComments } = req.body;
+    const { reviewerComments } = req.body;
+    const status = normalizeStatusValue(req.body.status);
 
     await record.update({
       status,

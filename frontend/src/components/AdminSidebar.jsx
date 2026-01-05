@@ -6,7 +6,9 @@ import {
   FiChevronLeft,
   FiLogOut,
   FiFolder,
-  FiFileText
+  FiFileText,
+  FiBell,
+  FiClipboard
 } from "react-icons/fi";
 import { useState } from "react";
 import ConfirmModal from "./ConfirmModal";
@@ -44,6 +46,20 @@ export default function AdminSidebar({ collapsed, setCollapsed }) {
           <Link to="/admin/documents" className="menu-link">
             <FiFolder className="icon" />
             {!collapsed && <span className="label">Documents</span>}
+          </Link>
+        </li>
+
+        <li className={location.pathname === "/admin/announcements" ? "active" : ""}>
+          <Link to="/admin/announcements" className="menu-link">
+            <FiBell className="icon" />
+            {!collapsed && <span className="label">Announcements</span>}
+          </Link>
+        </li>
+
+        <li className={location.pathname === "/admin/applications" ? "active" : ""}>
+          <Link to="/admin/applications" className="menu-link">
+            <FiClipboard className="icon" />
+            {!collapsed && <span className="label">Applications</span>}
           </Link>
         </li>
 
