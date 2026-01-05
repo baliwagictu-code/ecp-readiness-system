@@ -22,6 +22,15 @@
   align-items: center;
 }
 
+.ier-filters .ier-outline-btn {
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  font-weight: 700;
+}
+
 .ier-search {
   flex: 1 1 260px;
   padding: 10px 12px;
@@ -83,7 +92,57 @@
 
 .ier-section-header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #dce9ff;
+}
+
+.ier-section-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ier-section-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #f4f7ff;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.ier-section-titles {
+  font-weight: 800;
+  font-size: 22px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  max-width: 520px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ier-section-category {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #dce9ff;
+}
+
+.ier-section-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+
+.ier-section-subtitle {
+  display: none;
 }
 
 .ier-table-wrapper {
@@ -251,7 +310,10 @@
 .ier-detail-section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #e6ebf2;
 }
 
 .ier-highlight-grid {
@@ -267,7 +329,8 @@
 .ier-detail-columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 18px;
+  gap: 12px 16px;
+  align-items: start;
 }
 
 .ier-evidence-list,
@@ -277,7 +340,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .ier-evidence-list li,
@@ -288,8 +351,8 @@
   background-color: #f8faff;
   border: 1px solid #e0e6ef;
   border-radius: 10px;
-  padding: 12px 14px;
-  gap: 12px;
+  padding: 10px 12px;
+  gap: 10px;
 }
 
 .ier-evidence-list button,
@@ -300,6 +363,20 @@
   background-color: #1f5fbf;
   color: #fff;
   cursor: pointer;
+}
+
+.ier-evidence-list li > div,
+.ier-performance-list li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.35;
+}
+
+.ier-performance-list li div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .ier-empty {

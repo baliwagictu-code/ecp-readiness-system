@@ -1,3 +1,5 @@
+import "./Achievements.css";
+import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
   ACHIEVEMENT_CATEGORIES,
@@ -5,9 +7,64 @@ import {
   ACHIEVEMENT_ROLES,
   QUARTERS,
   PPST_DOMAINS
-} from "../../services/achievementsApi";
+} from "../services/achievementsApi";
 
-import "./AchievementForm.css";
+function formatDate(value) {
+  if (!value) return null;
+  const parsed = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+const STATUS_CLASSES = {
+  Pending: "status-pending",
+  Returned: "status-returned",
+  Approved: "status-approved",
+  Rejected: "status-rejected"
+};
+
+export function AchievementStatusBadge({ status }) {
+  if (!status) return null;
+  const cls = STATUS_CLASSES[status] || "status-default";
+  return <span className={`achievement-status-badge ${cls}`}>{status}</span>;
+}
+
+export function AchievementCard({ achievement, onViewDetails, onDelete }) {
+  const canEdit = achievement.status === "Rejected";
+  const achievementDate = formatDate(achievement.dateOfAchievement);
+
+  return (
+    <div className="achievement-card-item">
+      <div className="card-header">
+        <div>
+          <h3>{achievement.title}</h3>
+          <p className="meta">
+            {achievement.category} • {achievement.level}
+          </p>
+          <p className="meta">PPST: {achievement.ppstDomain}</p>
+          <p className="meta">
+            {achievementDate ? `Achieved ${achievementDate}` : "Date not set"}
+            {achievement.schoolYear ? ` • SY ${achievement.schoolYear}` : ""}
+            {achievement.quarter ? ` • ${achievement.quarter}` : ""}
+          </p>
+        </div>
+        <AchievementStatusBadge status={achievement.status} />
+      </div>
+
+      <p className="description">{achievement.shortDescription || "No description provided."}</p>
+
+      <div className="card-actions">
+        <button className="ghost-btn" onClick={() => onViewDetails?.()}>View Details</button>
+        {canEdit && (
+          <Link className="secondary-btn" to={`/achievement/${achievement.id}`}>Edit</Link>
+        )}
+        {achievement.status === "Rejected" && (
+          <button className="danger-btn" onClick={() => onDelete?.(achievement.id)}>Delete</button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const initialState = {
   title: "",
@@ -25,7 +82,7 @@ const initialState = {
   issuingOrganization: ""
 };
 
-export default function AchievementForm({
+export function AchievementForm({
   defaultValues,
   onSubmit,
   onFilesChange,
@@ -270,26 +327,33 @@ export default function AchievementForm({
         </section>
       )}
 
-      {!disabled && (
-        <section>
-          <h2>Evidence Upload</h2>
-          <input
-            type="file"
-            multiple
-            accept=".pdf,.png,.jpg,.jpeg"
-            onChange={(e) => setFiles(Array.from(e.target.files))}
-            disabled={submitting}
-          />
-        </section>
-      )}
-
-      {!disabled && (
-        <div className="form-actions">
-          <button type="submit" className="primary-btn" disabled={submitting}>
-            {submitting ? "Saving..." : submitLabel}
-          </button>
+      <section>
+        <h2>Supporting Files</h2>
+        <div className="form-grid">
+          <label className="wide">
+            Upload Evidence (PDF/Images)
+            <input
+              type="file"
+              multiple
+              accept="application/pdf,image/*"
+              onChange={(event) => setFiles(Array.from(event.target.files || []))}
+              disabled={disabled || submitting}
+            />
+          </label>
         </div>
-      )}
+      </section>
+
+      <div className="form-actions">
+        <button
+          type="submit"
+          className="primary-btn"
+          disabled={submitting || disabled}
+        >
+          {submitting ? "Saving..." : submitLabel}
+        </button>
+      </div>
     </form>
   );
 }
+
+export default AchievementCard;

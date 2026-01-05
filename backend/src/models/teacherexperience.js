@@ -1,5 +1,6 @@
 "use strict";
 const { Model } = require("sequelize");
+const { findPositionByLabel } = require("../constants/positionTitles");
 
 const DOCUMENT_TYPES = [
   "Service Record (SR)",
@@ -61,7 +62,14 @@ module.exports = (sequelize, DataTypes) => {
       positionTitle: {
         type: DataTypes.STRING,
         allowNull: false,
-        field: "position_title"
+        field: "position_title",
+        validate: {
+          isAllowed(value) {
+            if (!findPositionByLabel(value)) {
+              throw new Error(`Unsupported position title: ${value}`);
+            }
+          }
+        }
       },
       experienceType: {
         type: DataTypes.ENUM(...EXPERIENCE_TYPES),

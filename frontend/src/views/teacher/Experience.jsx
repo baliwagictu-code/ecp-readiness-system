@@ -1,6 +1,7 @@
 import "./Experience.css";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { EvidenceLinkButton, useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   EXPERIENCE_DOCUMENT_TYPES,
   EXPERIENCE_TYPES,
@@ -9,11 +10,16 @@ import {
   updateExperience,
   deleteExperience
 } from "../../services/experienceApi";
+import {
+  POSITION_TITLE_OPTIONS,
+  getPositionLabel,
+  getPositionCodeFromLabel
+} from "../../constants/positionTitles";
 
 const INITIAL_FORM = {
   documentType: "",
   employerName: "",
-  positionTitle: "",
+  positionCode: "",
   experienceType: "",
   startDate: "",
   endDate: "",
@@ -63,6 +69,7 @@ export default function Experience() {
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const evidence = useEvidenceViewer();
 
   useEffect(() => {
     refreshRecords();
@@ -116,8 +123,8 @@ export default function Experience() {
       return false;
     }
 
-    if (!form.positionTitle.trim()) {
-      toast.error("Position or job title is required");
+    if (!form.positionCode) {
+      toast.error("Select a position title");
       return false;
     }
 
@@ -166,7 +173,7 @@ export default function Experience() {
     return {
       documentType: form.documentType,
       employerName: form.employerName.trim(),
-      positionTitle: form.positionTitle.trim(),
+      positionCode: form.positionCode,
       experienceType: form.experienceType,
       startDate: form.startDate,
       endDate: form.isCurrent ? null : form.endDate || null,
@@ -204,10 +211,14 @@ export default function Experience() {
 
   function handleEdit(record) {
     setEditingId(record.id);
+    const derivedCode = record.positionCode || getPositionCodeFromLabel(record.positionTitle);
+    if (!derivedCode) {
+      toast.info("Please select the closest position title before saving.");
+    }
     setForm({
       documentType: record.documentType || "",
       employerName: record.employerName || "",
-      positionTitle: record.positionTitle || "",
+      positionCode: derivedCode || "",
       experienceType: record.experienceType || "",
       startDate: record.startDate || "",
       endDate: record.isCurrent ? "" : record.endDate || "",
@@ -292,14 +303,19 @@ export default function Experience() {
             </label>
 
             <label className="form-field">
-              <span>Position / Job Title *</span>
-              <input
-                type="text"
-                value={form.positionTitle}
-                onChange={(event) => handleFieldChange("positionTitle", event.target.value)}
-                placeholder="e.g. Teacher I"
+              <span>Position Title *</span>
+              <select
+                value={form.positionCode}
+                onChange={(event) => handleFieldChange("positionCode", event.target.value)}
                 required
-              />
+              >
+                <option value="">Select position title</option>
+                {POSITION_TITLE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
             </label>
 
             <label className="form-field">
@@ -418,6 +434,8 @@ export default function Experience() {
                   const isRejected = normalizedStatus === "rejected";
                   const canEdit = isRejected;
                   const canDelete = isRejected;
+                  const positionLabel = record.positionTitle || getPositionLabel(record.positionCode) || "--";
+                  const positionDisplay = record.positionCode ? `${positionLabel} (${record.positionCode})` : positionLabel;
 
                   return (
                     <tr key={record.id}>
@@ -425,7 +443,7 @@ export default function Experience() {
                       <td>
                         <div className="record-details">
                           <strong>{record.employerName}</strong>
-                          <span className="detail-text">{record.positionTitle}</span>
+                          <span className="detail-text">{positionDisplay}</span>
                           <span className="detail-text">Type: {record.experienceType}</span>
                           {record.reviewerComments && (
                             <span className="detail-text warning">Reviewer notes: {record.reviewerComments}</span>
@@ -435,9 +453,12 @@ export default function Experience() {
                       <td>{durationLabel}</td>
                       <td>{yearsValue}</td>
                       <td>
-                        <a href={record.evidenceLink} target="_blank" rel="noopener noreferrer" className="link">
-                          View
-                        </a>
+                        <EvidenceLinkButton
+                          href={record.evidenceLink}
+                          onOpen={evidence.openEvidence}
+                          className="link"
+                          label="View"
+                        />
                       </td>
                       <td>
                         <span className={`status-badge small ${normalizedStatus}`}>{statusLabel}</span>
@@ -470,6 +491,7 @@ export default function Experience() {
           </div>
         )}
       </section>
+      {evidence.modal}
     </div>
   );
 }

@@ -1,5 +1,9 @@
 const { TeacherExperience, User } = require("../models");
 const { calculateYears } = require("../models/teacherexperience");
+const {
+  resolvePosition,
+  attachPositionMeta
+} = require("../constants/positionTitles");
 const documentActionLogService = require("./documentactionlogs.service");
 
 const STATUS_OPTIONS = {
@@ -26,12 +30,25 @@ function requireRoles(req, res, ...roles) {
   return true;
 }
 
+function resolvePositionOrThrow(body) {
+  const position = resolvePosition({ code: body.positionCode, label: body.positionTitle });
+  if (position) {
+    return position;
+  }
+
+  const err = new Error("Invalid or missing position code");
+  err.status = 400;
+  throw err;
+}
+
 function normalizePayload(body, teacherId) {
+  const position = resolvePositionOrThrow(body);
+
   return {
     teacherId,
     documentType: body.documentType,
     employerName: body.employerName,
-    positionTitle: body.positionTitle,
+    positionTitle: position.label,
     experienceType: body.experienceType,
     startDate: body.startDate,
     endDate: body.isCurrent ? null : body.endDate || null,
@@ -43,7 +60,7 @@ function normalizePayload(body, teacherId) {
 
 function formatRecord(record) {
   if (!record) return null;
-  const plain = record.get({ plain: true });
+  const plain = attachPositionMeta(record.get({ plain: true }));
   const years = calculateYears(plain.startDate, plain.endDate, plain.isCurrent);
   return {
     ...plain,
@@ -78,7 +95,9 @@ exports.createExperience = async (req, res) => {
 
     res.status(201).json(formatRecord(record));
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    const status = error.status || 500;
+    const message = error.status ? error.message : "Failed to create experience record";
+    res.status(status).json({ message });
   }
 };
 
@@ -105,7 +124,9 @@ exports.updateExperience = async (req, res) => {
 
     res.json(formatRecord(record));
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    const status = error.status || 500;
+    const message = error.status ? error.message : "Failed to update experience record";
+    res.status(status).json({ message });
   }
 };
 

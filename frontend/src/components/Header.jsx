@@ -1,11 +1,12 @@
 import "./Header.css";
 import { useNavigate } from "react-router-dom";
+import { clearAuthSession, getAuthEmail, getAuthRole } from "../services/authStorage";
 
 export default function Header({ collapsed }) {
   const navigate = useNavigate();
 
-  const email = localStorage.getItem("userEmail") || "";
-  const role = localStorage.getItem("role") || "teacher";
+  const email = getAuthEmail() || "";
+  const role = getAuthRole() || "teacher";
 
   const userName = email.split("@")[0].replace(".", " ").toUpperCase();
 
@@ -51,7 +52,7 @@ export default function Header({ collapsed }) {
             </button>
             <button
               onClick={() => {
-                localStorage.clear();
+                clearAuthSession();
                 navigate("/");
               }}
             >

@@ -9,6 +9,7 @@ const {
 } = require("../models");
 const db = require("../db");
 const documentActionLogService = require("./documentactionlogs.service");
+const { attachPositionMeta } = require("../constants/positionTitles");
 
 const assignmentIncludes = [
   {
@@ -228,9 +229,13 @@ exports.getAssignmentsForAssessor = async ({ assessorId }) => {
 };
 
 function serializeRecords(records) {
-  return records.map((record) =>
-    typeof record.get === "function" ? record.get({ plain: true }) : record
-  );
+  return records.map((record) => {
+    const plain = typeof record.get === "function" ? record.get({ plain: true }) : record;
+    if (plain && typeof plain === "object" && Object.prototype.hasOwnProperty.call(plain, "positionTitle")) {
+      return attachPositionMeta(plain);
+    }
+    return plain;
+  });
 }
 
 exports.getTeacherDocumentsBundle = async ({ teacherId, requester }) => {
@@ -346,6 +351,18 @@ exports.getTeacherDocumentsBundle = async ({ teacherId, requester }) => {
           file_path,
           status,
           admin_notes,
+          coi_vs_proficient,
+          coi_vs_highly_proficient,
+          coi_vs_distinguished,
+          ncoi_vs_proficient,
+          ncoi_vs_highly_proficient,
+          ncoi_vs_distinguished,
+          coi_outstanding_proficient,
+          coi_outstanding_highly_proficient,
+          coi_outstanding_distinguished,
+          ncoi_outstanding_proficient,
+          ncoi_outstanding_highly_proficient,
+          ncoi_outstanding_distinguished,
           created_at,
           created_at AS updated_at
         FROM ipcrf

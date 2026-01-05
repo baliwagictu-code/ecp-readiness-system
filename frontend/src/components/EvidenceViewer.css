@@ -1,0 +1,141 @@
+.td-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  padding: 10px;
+}
+
+/* Keep evidence viewer above any underlying modals */
+.td-modal-overlay.td-evidence-overlay {
+  z-index: 5000;
+}
+
+.td-modal {
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgba(15,23,42,0.25);
+  width: min(1200px, 96vw);
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e5e7eb;
+}
+
+/* Evidence-specific scoping to avoid other .td-modal overrides */
+.td-evidence-overlay { padding: 14px; }
+
+.td-evidence-modal {
+  width: min(1200px, 92vw);
+  max-height: 90vh;
+  border-radius: 14px;
+}
+
+.td-evidence-iframe {
+  height: 78vh;
+  border-radius: 0 0 14px 14px;
+}
+
+.td-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.td-modal-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.td-modal-close {
+  border: none;
+  background: #f3f4f6;
+  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.td-modal-close:hover {
+  background: #e5e7eb;
+}
+
+.td-modal-open {
+  border: 1px solid #d0d7de;
+  background: #f8fafc;
+  color: #0f172a;
+  border-radius: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.td-modal-open:hover {
+  background: #e5e7eb;
+}
+
+.td-modal-iframe {
+  width: 100%;
+  height: 74vh;
+  border: none;
+  border-radius: 0 0 12px 12px;
+}
+
+.td-modal-fallback {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.td-modal-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.primary-link,
+.secondary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  border-radius: 10px;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.primary-link {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.primary-link:hover { background: #1e40af; }
+
+.secondary-link {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.secondary-link:hover { background: #e5e7eb; }
+
+.evidence-link-btn {
+  background: none;
+  border: none;
+  color: #1d4ed8;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.evidence-link-btn:hover {
+  text-decoration: underline;
+}

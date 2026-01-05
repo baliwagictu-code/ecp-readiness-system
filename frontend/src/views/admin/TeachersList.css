@@ -1,6 +1,42 @@
 .admin-teacherlist-container {
   animation: fadeIn 0.4s ease;
+  padding: 16px;
 }
+
+.tl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 6px;
+}
+
+.tl-search {
+  flex: 2 1 260px;
+  padding: 10px 12px;
+  border: 1px solid #d0d7de;
+  border-radius: 10px;
+}
+
+.tl-select {
+  flex: 1 1 180px;
+  padding: 10px 12px;
+  border: 1px solid #d0d7de;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.tl-clear {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #d0d7de;
+  background: #f6f8fa;
+  cursor: pointer;
+}
+
+.tl-clear:hover {
+  background: #e9eef5;
+}
+
 
 .teacherlist-table {
   width: 100%;
@@ -17,6 +53,7 @@
   padding: 14px;
   border-bottom: 1px solid #eee;
   text-align: left;
+  word-break: break-word;
 }
 
 .teacherlist-table th {
@@ -24,11 +61,16 @@
 }
 
 .view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 8px 14px;
+  min-width: 110px;
   background: #1e4c8a;
   color: white;
   border-radius: 8px;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .view-btn:hover {
@@ -45,6 +87,11 @@
   border-collapse: collapse;
 }
 
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
 /* responsive stack */
 @media (max-width: 700px) {
   .teacherlist-table thead { display: none; }
@@ -59,6 +106,12 @@
   .teacherlist-table td {
     display: flex;
     justify-content: space-between;
+    gap: 10px;
     padding: 6px 0;
+  }
+  .teacherlist-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: #4b5563;
   }
 }

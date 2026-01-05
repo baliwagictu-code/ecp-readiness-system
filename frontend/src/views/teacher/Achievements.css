@@ -1,188 +1,218 @@
 .achievement-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  animation: fadeIn 0.3s ease;
+  gap: 2rem;
+  padding: 1rem 0 3rem;
 }
 
-.achievement-card {
+.achievement-header h1 {
+  margin: 0;
+  font-size: 2rem;
+  color: #1e4c8a;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.optional-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.achievement-header .subtitle {
+  margin: 0.5rem 0 0;
+  color: #475569;
+  max-width: 820px;
+}
+
+.achievement-form-card,
+.achievement-records {
   background: #ffffff;
   border-radius: 16px;
-  border: 1px solid #e2e8f0;
-  padding: 28px;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.04);
+  padding: 1.75rem;
+  box-shadow: 0 18px 35px rgba(30, 76, 138, 0.08);
+  border: 1px solid rgba(30, 76, 138, 0.08);
 }
 
-.achievement-title {
-  margin: 0 0 4px;
-  color: #123a6f;
-  font-size: 24px;
-  font-weight: 700;
+.achievement-form-card h2,
+.achievement-records h2 {
+  margin: 0 0 0.65rem;
+  color: #1e4c8a;
+  font-size: 1.35rem;
 }
 
-.achievement-hint {
-  margin: 0 0 24px;
-  color: #4a5568;
-  font-size: 14px;
-}
-
-.achievement-hint.subtle {
-  margin: 0 0 16px;
-  font-size: 13px;
+.section-hint,
+.hint-text {
+  margin: 0;
   color: #64748b;
+  font-size: 0.95rem;
 }
 
 .achievement-form {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 1.25rem;
 }
 
-.form-control {
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem 1.25rem;
+}
+
+.form-field {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.4rem;
+  font-size: 0.95rem;
 }
 
-.form-control span {
+.form-field span {
+  color: #1e293b;
   font-weight: 600;
-  color: #1f2937;
 }
 
-.required {
-  color: #d53f8c;
-}
-
-input[type="text"],
-input[type="number"],
-input[type="url"],
-select,
-textarea {
-  width: 100%;
-  border: 1px solid #cbd5e1;
+.form-field input,
+.form-field select,
+.form-field textarea {
+  border: 1px solid #cbd5f5;
   border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 14px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.95rem;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-input:focus,
-select:focus,
-textarea:focus {
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+  border-color: #1e4c8a;
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  box-shadow: 0 0 0 2px rgba(30, 76, 138, 0.15);
 }
 
-textarea {
+.form-field textarea {
   resize: vertical;
   min-height: 90px;
 }
 
 .field-hint {
   color: #64748b;
-  font-size: 12px;
+  font-size: 0.85rem;
 }
 
 .form-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
-  margin-top: 8px;
+  gap: 0.75rem;
 }
 
 .primary-btn,
-.secondary-btn {
+.secondary-btn,
+.table-btn {
+  min-width: 110px;
+  padding: 0.6rem 1.25rem;
   border-radius: 10px;
-  padding: 10px 18px;
   font-weight: 600;
-  font-size: 14px;
-  border: none;
+  font-size: 0.95rem;
   cursor: pointer;
-  transition: background 0.2s ease;
+  border: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .primary-btn {
-  background: #2563eb;
-  color: #fff;
+  background: #1e4c8a;
+  color: #ffffff;
+  box-shadow: 0 10px 18px rgba(30, 76, 138, 0.2);
 }
 
-.primary-btn:hover {
-  background: #1d4ed8;
+.primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px rgba(30, 76, 138, 0.22);
 }
 
 .secondary-btn {
-  background: #e2e8f0;
-  color: #1f2937;
+  background: #f1f5f9;
+  color: #1e293b;
 }
 
-.secondary-btn:hover {
-  background: #cbd5e1;
+.secondary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
 }
 
-.achievement-table-wrapper {
+.primary-btn:disabled,
+.secondary-btn:disabled,
+.table-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.section-header > div {
+  flex: 1;
+  text-align: center;
+}
+
+.badge.warning {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: #fff3cd;
+  color: #92400e;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+}
+
+.loading-text,
+.empty-state {
+  margin: 0;
+  color: #6b7280;
+  font-style: italic;
+}
+
+.records-table-wrapper {
   overflow-x: auto;
-  margin-top: 12px;
 }
 
-.achievement-table {
+.records-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
 }
 
-.achievement-table thead {
-  background: #f8fafc;
-}
-
-.achievement-table th,
-.achievement-table td {
-  padding: 12px 14px;
+.records-table th,
+.records-table td {
+  padding: 0.75rem;
   border-bottom: 1px solid #e2e8f0;
   text-align: left;
+  font-size: 0.95rem;
   vertical-align: top;
 }
 
-.achievement-table tbody tr:hover {
+.records-table th {
+  color: #1e293b;
+  font-weight: 700;
   background: #f8fafc;
-}
-
-.status-pill {
-  display: inline-block;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-weight: 600;
-  font-size: 12px;
-  color: #fff;
-}
-
-.status-pending {
-  background: #f59e0b;
-}
-
-.status-returned {
-  background: #ef4444;
-}
-
-.status-approved {
-  background: #22c55e;
-}
-
-.status-rejected {
-  background: #b91c1c;
-}
-
-.link-btn {
-  background: none;
-  border: none;
-  color: #2563eb;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-}
-
-.link-btn:hover {
-  text-decoration: underline;
 }
 
 .achievement-actions {
@@ -192,20 +222,10 @@ textarea {
 }
 
 .table-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 80px;
-  padding: 0.55rem 1rem;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 0.9rem;
-  cursor: pointer;
-  border: none;
+  min-width: 90px;
   background: #f1f5f9;
   color: #1e293b;
   text-decoration: none;
-  transition: transform 0.15s ease;
 }
 
 .table-btn:hover:not(:disabled) {
@@ -218,13 +238,40 @@ textarea {
 }
 
 .table-btn.danger:hover:not(:disabled) {
+  transform: translateY(-1px);
   color: #7f1d1d;
 }
 
-.table-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  transform: none;
+.records-table td .table-btn + .table-btn {
+  margin-left: 0.5rem;
+}
+
+.status-badge.small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 90px;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.status-badge.small.status-pending,
+.status-badge.small.status-returned {
+  background: #fff3cd;
+  color: #92400e;
+}
+
+.status-badge.small.status-approved {
+  background: #d1fae5;
+  color: #047857;
+}
+
+.status-badge.small.status-rejected {
+  background: #fee2e2;
+  color: #b91c1c;
 }
 
 .review-note {
@@ -233,18 +280,23 @@ textarea {
   color: #b45309;
 }
 
-.empty-state {
-  margin: 8px 0 0;
-  color: #64748b;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
+@media (max-width: 768px) {
+  .achievement-form-card,
+  .achievement-records {
+    padding: 1.25rem;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  .form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .form-actions button {
+    width: 100%;
+  }
+
+  .records-table th,
+  .records-table td {
+    padding: 0.6rem;
   }
 }

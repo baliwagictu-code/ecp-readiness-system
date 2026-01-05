@@ -1,6 +1,7 @@
 import "./Training.css";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { EvidenceLinkButton, useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   TRAINING_TYPES,
   TRAINING_LEVELS,
@@ -41,6 +42,7 @@ export default function Training() {
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const evidence = useEvidenceViewer();
 
   useEffect(() => {
     refreshRecords();
@@ -395,9 +397,12 @@ export default function Training() {
                       <td>{`${formatDate(record.startDate)} - ${formatDate(record.endDate)}`}</td>
                       <td>{record.hours ?? "--"}</td>
                       <td>
-                        <a href={record.evidenceLink} target="_blank" rel="noopener noreferrer" className="link">
-                          View
-                        </a>
+                        <EvidenceLinkButton
+                          href={record.evidenceLink}
+                          onOpen={evidence.openEvidence}
+                          className="link"
+                          label="View"
+                        />
                       </td>
                       <td>
                         <span className={`status-badge small ${statusLabel.toLowerCase()}`}>{statusLabel}</span>
@@ -430,6 +435,7 @@ export default function Training() {
           </div>
         )}
       </section>
+      {evidence.modal}
     </div>
   );
 }

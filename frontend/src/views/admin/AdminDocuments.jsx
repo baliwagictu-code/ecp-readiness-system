@@ -2,6 +2,7 @@ import "./AdminDocuments.css";
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   API_ROOT,
   adminListAchievements,
@@ -29,12 +30,18 @@ import {
   removeDocumentAssignment,
   listDocumentActionLogs
 } from "../../services/documentAssignmentsApi";
+<<<<<<< HEAD
 import {
   createIER,
   listIER,
   setIERRemark
 } from "../../services/ierApi";
 import { listPositions } from "../../services/positionsApi";
+=======
+import { listTeachers as listTeachersApi } from "../../services/adminTeacherApi";
+import { getPositionLabel } from "../../constants/positionTitles";
+import { getAuthToken } from "../../services/authStorage";
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
 
 const SECTION_FILTERS = [
   { key: "education", label: "Education" },
@@ -57,6 +64,8 @@ const ASSIGNMENT_FILTER_LABELS = {
   assigned: "Assigned",
   unassigned: "Unassigned"
 };
+
+const SCROLL_STORAGE_KEY = "adminDocumentsScrollY";
 
 function formatDate(value) {
   if (!value) return "Not specified";
@@ -141,21 +150,138 @@ function sumApprovedExperienceYears(records = []) {
     .reduce((total, record) => total + calculateExperienceYears(record), 0);
 }
 
-const ELIGIBILITY_PRIORITY = {
-  "RA 1080": 1,
-  LET: 2,
-  PBET: 3
-};
+function formatSelectedEducation(record) {
+  if (!record) return null;
+  const segments = [record.level, record.degreeTitle].filter(Boolean);
+  const school = record.school ? `@ ${record.school}` : null;
+  const year = record.yearGraduated ? `(${record.yearGraduated})` : null;
+  return [segments.join(" — "), school, year].filter(Boolean).join(" ").trim() || null;
+}
 
-function sortEligibilityByPriority(records = []) {
-  return [...records].sort((a, b) => {
-    const priorityA = ELIGIBILITY_PRIORITY[a.eligibilityType] || 99;
-    const priorityB = ELIGIBILITY_PRIORITY[b.eligibilityType] || 99;
-    if (priorityA === priorityB) {
-      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-    }
-    return priorityA - priorityB;
+function formatSelectedTraining(record) {
+  if (!record) return null;
+  const title = record.title || "Training";
+  const provider = record.provider ? ` • ${record.provider}` : "";
+  const hours = record.hours != null ? ` • ${record.hours} hr${Number(record.hours) === 1 ? "" : "s"}` : "";
+  return `${title}${provider}${hours}`.trim();
+}
+
+function formatSelectedExperience(record) {
+  if (!record) return null;
+  const role = record.positionTitle || record.experienceType || "Experience";
+  const employer = record.employerName ? ` @ ${record.employerName}` : "";
+  const start = record.startDate ? new Date(record.startDate) : null;
+  const end = record.endDate ? new Date(record.endDate) : null;
+  const startLabel = start && !Number.isNaN(start.getTime()) ? start.getFullYear() : null;
+  const endLabel = record.isCurrent ? "Present" : end && !Number.isNaN(end.getTime()) ? end.getFullYear() : null;
+  const range = startLabel ? ` • ${startLabel}${endLabel ? `-${endLabel}` : ""}` : "";
+  return `${role}${employer}${range}`.trim();
+}
+
+function formatSelectedEligibility(record) {
+  if (!record) return null;
+  const type = record.eligibilityType || "Eligibility";
+  const examDate = record.examinationDate ? new Date(record.examinationDate) : null;
+  const examLabel = examDate && !Number.isNaN(examDate.getTime()) ? examDate.getFullYear() : null;
+  const rating = record.rating != null ? ` • Rating ${record.rating}` : "";
+  return `${type}${examLabel ? ` (${examLabel})` : ""}${rating}`.trim();
+}
+
+function teacherDisplay(teacher) {
+  if (!teacher) return "Teacher";
+  return teacher.name || teacher.email || `Teacher ${teacher.teacherId || ""}`;
+}
+
+const METRIC_GROUPS = [
+  {
+    type: "COI",
+    rating: "Very Satisfactory",
+    fields: [
+      { label: "Proficient", formKey: "coiVsProficient", recordKey: "coi_vs_proficient" },
+      { label: "Highly Proficient", formKey: "coiVsHighlyProficient", recordKey: "coi_vs_highly_proficient" },
+      { label: "Distinguished", formKey: "coiVsDistinguished", recordKey: "coi_vs_distinguished" }
+    ]
+  },
+  {
+    type: "NCOI",
+    rating: "Very Satisfactory",
+    fields: [
+      { label: "Proficient", formKey: "ncoiVsProficient", recordKey: "ncoi_vs_proficient" },
+      { label: "Highly Proficient", formKey: "ncoiVsHighlyProficient", recordKey: "ncoi_vs_highly_proficient" },
+      { label: "Distinguished", formKey: "ncoiVsDistinguished", recordKey: "ncoi_vs_distinguished" }
+    ]
+  },
+  {
+    type: "COI",
+    rating: "Outstanding",
+    fields: [
+      { label: "Proficient", formKey: "coiOutstandingProficient", recordKey: "coi_outstanding_proficient" },
+      { label: "Highly Proficient", formKey: "coiOutstandingHighlyProficient", recordKey: "coi_outstanding_highly_proficient" },
+      { label: "Distinguished", formKey: "coiOutstandingDistinguished", recordKey: "coi_outstanding_distinguished" }
+    ]
+  },
+  {
+    type: "NCOI",
+    rating: "Outstanding",
+    fields: [
+      { label: "Proficient", formKey: "ncoiOutstandingProficient", recordKey: "ncoi_outstanding_proficient" },
+      { label: "Highly Proficient", formKey: "ncoiOutstandingHighlyProficient", recordKey: "ncoi_outstanding_highly_proficient" },
+      { label: "Distinguished", formKey: "ncoiOutstandingDistinguished", recordKey: "ncoi_outstanding_distinguished" }
+    ]
+  }
+];
+
+const METRIC_FIELD_LIST = METRIC_GROUPS.flatMap((group) => group.fields.map((field) => field.formKey));
+
+function buildMetricHighlights(record) {
+  if (!record) return [];
+
+  const groupedByRating = {};
+
+  METRIC_GROUPS.forEach(({ type, rating, fields }) => {
+    fields.forEach(({ label, recordKey }) => {
+      const numeric = Number(record?.[recordKey]);
+      if (Number.isNaN(numeric) || numeric <= 0) return;
+      if (!groupedByRating[rating]) groupedByRating[rating] = {};
+      if (!groupedByRating[rating][type]) groupedByRating[rating][type] = [];
+      groupedByRating[rating][type].push(`${numeric} ${label}`);
+    });
   });
+
+  return Object.entries(groupedByRating).map(([rating, typeMap]) => {
+    const typeSummaries = Object.entries(typeMap).map(([type, entries]) => `${type}: ${entries.join(", ")}`);
+    return {
+      rating,
+      summary: typeSummaries.join(" • ")
+    };
+  });
+}
+
+function recordToMetricsForm(record) {
+  const form = {};
+  METRIC_GROUPS.forEach(({ fields }) => {
+    fields.forEach(({ formKey, recordKey }) => {
+      const value = record?.[recordKey];
+      form[formKey] = value === null || value === undefined ? "" : String(value);
+    });
+  });
+  return form;
+}
+
+function formToMetricsPayload(form) {
+  const payload = {};
+  METRIC_FIELD_LIST.forEach((key) => {
+    if (Object.prototype.hasOwnProperty.call(form, key)) {
+      const rawValue = form[key];
+      if (rawValue === "" || rawValue === null || rawValue === undefined) {
+        payload[key] = null;
+      } else {
+        const numeric = Number(rawValue);
+        payload[key] = Number.isNaN(numeric) ? null : Math.max(0, Math.trunc(numeric));
+      }
+    }
+  });
+  return payload;
 }
 
 export default function AdminDocuments() {
@@ -171,17 +297,41 @@ export default function AdminDocuments() {
   const [assignmentModal, setAssignmentModal] = useState(null);
   const [assignmentActionLoading, setAssignmentActionLoading] = useState(false);
   const [logsModal, setLogsModal] = useState(null);
+<<<<<<< HEAD
   const [ierModal, setIERModal] = useState(null);
   const [ierSubmitting, setIERSubmitting] = useState(false);
   const [remarkUpdatingId, setRemarkUpdatingId] = useState(null);
   const [positions, setPositions] = useState([]);
   const [positionsLoading, setPositionsLoading] = useState(false);
+=======
+  const [metricsModal, setMetricsModal] = useState(null);
+  const [metricsSubmitting, setMetricsSubmitting] = useState(false);
+  const evidence = useEvidenceViewer();
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
 
   useEffect(() => {
-    loadDocuments();
+    // Restore last scroll position for this page, even after reload.
+    const saved = Number(sessionStorage.getItem(SCROLL_STORAGE_KEY));
+    if (Number.isFinite(saved) && saved > 0) {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: saved, behavior: "auto" });
+      });
+    }
+
+    const handleScroll = () => {
+      sessionStorage.setItem(SCROLL_STORAGE_KEY, String(window.scrollY));
+    };
+
+    window.addEventListener("scroll", handleScroll);
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      sessionStorage.setItem(SCROLL_STORAGE_KEY, String(window.scrollY));
+    };
   }, []);
 
   useEffect(() => {
+<<<<<<< HEAD
     async function loadPositionsList() {
       try {
         setPositionsLoading(true);
@@ -201,9 +351,19 @@ export default function AdminDocuments() {
   }, []);
 
   async function loadDocuments() {
+=======
+    loadDocuments({ showSpinner: true });
+  }, []);
+
+  async function loadDocuments({ showSpinner = false, preserveScroll = false } = {}) {
+    const previousScroll = preserveScroll ? window.scrollY : null;
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
     try {
-      setLoading(true);
-      const headers = { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } };
+      if (showSpinner) {
+        setLoading(true);
+      }
+      const authToken = getAuthToken();
+      const headers = authToken ? { headers: { Authorization: `Bearer ${authToken}` } } : {};
       const [
         educationRes,
         eligibilityRes,
@@ -213,7 +373,7 @@ export default function AdminDocuments() {
         achievementRes,
         assignmentRes,
         assessorsRes,
-        ierRes
+        teacherDirectoryRes
       ] = await Promise.all([
         adminListEducation(),
         adminListEligibility(),
@@ -223,7 +383,7 @@ export default function AdminDocuments() {
         adminListAchievements({ status: "Pending,Returned,Rejected,Approved" }),
         listDocumentAssignments(),
         axios.get("/api/admin/assessors", headers),
-        listIER({ view: "summary" })
+        listTeachersApi()
       ]);
 
       const educationRecords = Array.isArray(educationRes.data) ? educationRes.data : [];
@@ -234,7 +394,12 @@ export default function AdminDocuments() {
       const achievements = Array.isArray(achievementRes.data) ? achievementRes.data : [];
       const assignments = Array.isArray(assignmentRes.data) ? assignmentRes.data : [];
       const assessorList = Array.isArray(assessorsRes.data) ? [...assessorsRes.data] : [];
-      const ierData = Array.isArray(ierRes.data) ? ierRes.data : [];
+      const teacherDirectory = Array.isArray(teacherDirectoryRes.data)
+        ? teacherDirectoryRes.data.reduce((acc, t) => {
+            acc[t.id] = t;
+            return acc;
+          }, {})
+        : {};
       assessorList.sort((a, b) => {
         const emailA = (a.email || "").toLowerCase();
         const emailB = (b.email || "").toLowerCase();
@@ -242,21 +407,32 @@ export default function AdminDocuments() {
       });
 
       setAssessors(assessorList);
+<<<<<<< HEAD
 
       const ierLookup = ierData.reduce((acc, entry) => {
         if (!entry || !entry.teacherId) return acc;
         acc[entry.teacherId] = entry;
         return acc;
       }, {});
+=======
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
 
       const grouped = {};
 
       const ensureTeacher = (teacherId, email) => {
         if (!teacherId) return;
+        const meta = teacherDirectory[teacherId] || {};
+        const fullName = [meta.firstName, meta.middleName, meta.lastName].filter(Boolean).join(" ") || meta.name || "";
+        const positionLabel = getPositionLabel(meta.positionCode) || meta.position || "";
         if (!grouped[teacherId]) {
           grouped[teacherId] = {
             teacherId,
-            email: email || "",
+            email: email || meta.email || "",
+            name: fullName,
+            position: positionLabel,
+            positionCode: meta.positionCode || null,
+            school: meta.school || "",
+            employeeId: meta.employeeId || "",
             education: [],
             eligibility: [],
             training: [],
@@ -264,8 +440,12 @@ export default function AdminDocuments() {
             ipcrf: [],
             achievements: []
           };
-        } else if (email && !grouped[teacherId].email) {
-          grouped[teacherId].email = email;
+        } else {
+          if (email && !grouped[teacherId].email) grouped[teacherId].email = email;
+          if (fullName && !grouped[teacherId].name) grouped[teacherId].name = fullName;
+          if (positionLabel && !grouped[teacherId].position) grouped[teacherId].position = positionLabel;
+          if (!grouped[teacherId].school && meta.school) grouped[teacherId].school = meta.school;
+          if (!grouped[teacherId].employeeId && meta.employeeId) grouped[teacherId].employeeId = meta.employeeId;
         }
       };
 
@@ -359,14 +539,13 @@ export default function AdminDocuments() {
         );
 
         teacher.assignment = assignmentMap[teacher.teacherId] || null;
-        teacher.ier = ierLookup[teacher.teacherId] || null;
 
         return teacher;
       });
 
       teacherList.sort((a, b) => {
-        const labelA = (a.email || `Teacher ${a.teacherId}`).toLowerCase();
-        const labelB = (b.email || `Teacher ${b.teacherId}`).toLowerCase();
+        const labelA = (a.name || a.email || `Teacher ${a.teacherId}`).toLowerCase();
+        const labelB = (b.name || b.email || `Teacher ${b.teacherId}`).toLowerCase();
         if (labelA === labelB) {
           return (a.teacherId || 0) - (b.teacherId || 0);
         }
@@ -379,6 +558,11 @@ export default function AdminDocuments() {
       toast.error("Failed to load submissions");
     } finally {
       setLoading(false);
+      if (preserveScroll && previousScroll != null) {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: previousScroll, behavior: "auto" });
+        });
+      }
     }
   }
 
@@ -430,10 +614,10 @@ export default function AdminDocuments() {
       await axios.put(
         `/api/ipcrf/${id}/approve`,
         {},
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+        { headers: { Authorization: `Bearer ${getAuthToken()}` } }
       );
       toast.success("Performance record approved");
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to approve performance record");
@@ -448,13 +632,58 @@ export default function AdminDocuments() {
       await axios.put(
         `/api/ipcrf/${id}/reject`,
         { admin_notes: notes },
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+        { headers: { Authorization: `Bearer ${getAuthToken()}` } }
       );
       toast.success("Performance record rejected");
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to reject performance record");
+    }
+  }
+
+  function openMetricsModal(teacher, record) {
+    setMetricsModal({
+      teacher,
+      record,
+      form: recordToMetricsForm(record)
+    });
+  }
+
+  function closeMetricsModal() {
+    setMetricsModal(null);
+    setMetricsSubmitting(false);
+  }
+
+  function updateMetricsField(field, value) {
+    setMetricsModal((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        form: {
+          ...prev.form,
+          [field]: value
+        }
+      };
+    });
+  }
+
+  async function submitMetricsModal() {
+    if (!metricsModal) return;
+
+    try {
+      setMetricsSubmitting(true);
+      const payload = formToMetricsPayload(metricsModal.form);
+      const headers = { Authorization: `Bearer ${getAuthToken()}` };
+      await axios.put(`/api/ipcrf/${metricsModal.record.id}/metrics`, payload, { headers });
+      toast.success("IPCRF metrics updated");
+      closeMetricsModal();
+      loadDocuments({ preserveScroll: true });
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update IPCRF metrics");
+    } finally {
+      setMetricsSubmitting(false);
     }
   }
 
@@ -471,7 +700,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewEducation(id, { status, reviewerComments });
       toast.success(`Education marked as ${status}`);
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to update education record");
@@ -491,13 +720,14 @@ export default function AdminDocuments() {
     try {
       await adminReviewEligibility(id, { status, reviewerComments });
       toast.success(`Eligibility marked as ${status}`);
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to update eligibility record");
     }
   }
 
+<<<<<<< HEAD
   function openIERModal({
     teacher,
     approvedEducation,
@@ -632,6 +862,8 @@ export default function AdminDocuments() {
     }
   }
 
+=======
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
   async function reviewTraining(id, status) {
     let reviewerComments = null;
     if (status === "Rejected") {
@@ -645,7 +877,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewTraining(id, { status, reviewerComments });
       toast.success(`Training marked as ${status}`);
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to update training record");
@@ -665,7 +897,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewExperience(id, { status, reviewerComments });
       toast.success(`Experience marked as ${status}`);
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to update experience record");
@@ -676,7 +908,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewAchievement(id, { status: "Approved" });
       toast.success("Achievement approved");
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to approve achievement");
@@ -690,7 +922,7 @@ export default function AdminDocuments() {
     try {
       await adminReviewAchievement(id, { status: "Rejected", reviewer_comments: comments });
       toast.success("Achievement rejected");
-      loadDocuments();
+      loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to reject achievement");
@@ -742,7 +974,7 @@ export default function AdminDocuments() {
           : "Assignment saved"
       );
       setAssignmentModal(null);
-      await loadDocuments();
+      await loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to save assignment");
@@ -760,7 +992,7 @@ export default function AdminDocuments() {
       await removeDocumentAssignment(assignmentModal.teacher.teacherId);
       toast.success("Assignment removed");
       setAssignmentModal(null);
-      await loadDocuments();
+      await loadDocuments({ preserveScroll: true });
     } catch (error) {
       console.error(error);
       toast.error("Failed to remove assignment");
@@ -796,9 +1028,10 @@ export default function AdminDocuments() {
   const filteredTeachers = useMemo(() => {
     const query = search.trim().toLowerCase();
     return teachers.filter((teacher) => {
+      const name = (teacher.name || "").toLowerCase();
       const email = (teacher.email || "").toLowerCase();
       const assessorEmail = (teacher.assignment?.assessor?.email || "").toLowerCase();
-      if (query && !email.includes(query) && !assessorEmail.includes(query)) {
+      if (query && !name.includes(query) && !email.includes(query) && !assessorEmail.includes(query)) {
         return false;
       }
 
@@ -829,7 +1062,7 @@ export default function AdminDocuments() {
         <input
           type="text"
           className="search-input"
-          placeholder="Search by email..."
+          placeholder="Search by name..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
@@ -838,6 +1071,7 @@ export default function AdminDocuments() {
           {STATUS_FILTERS.map((statusKey) => (
             <button
               key={statusKey}
+              type="button"
               className={`filter-btn ${filter === statusKey ? "active" : ""}`}
               onClick={() => setFilter(statusKey)}
             >
@@ -881,7 +1115,7 @@ export default function AdminDocuments() {
 
         {!loading && filteredTeachers.map((teacher) => {
           const status = getStatus(teacher);
-          const teacherLabel = teacher.email || `Teacher ${teacher.teacherId}`;
+          const teacherLabel = teacherDisplay(teacher);
           const educationList = teacher.education || [];
           const eligibilityList = teacher.eligibility || [];
           const trainingList = teacher.training || [];
@@ -893,31 +1127,13 @@ export default function AdminDocuments() {
             ? `Assigned to ${assignment.assessor?.email || `Assessor #${assignment.assessorId}`}`
             : "Not assigned";
           const assignmentState = assignment ? "assigned" : "unassigned";
-          const ierEntry = teacher.ier || null;
-          const approvedEducation = educationList.filter((record) => record.status === "Approved");
-          const approvedTraining = trainingList.filter((record) => record.status === "Approved");
-          const approvedExperience = experienceList.filter((record) => record.status === "Approved");
-          const approvedEligibility = eligibilityList.filter((record) => record.status === "Approved");
-          const trainingHoursTotal = sumApprovedTrainingHours(trainingList);
-          const experienceYearsTotal = sumApprovedExperienceYears(experienceList);
-          const requirementChecks = {
-            education: approvedEducation.length > 0,
-            training: approvedTraining.length > 0,
-            experience: approvedExperience.length > 0,
-            eligibility: approvedEligibility.length > 0
-          };
-          const missingRequirements = Object.entries(requirementChecks)
-            .filter(([, ready]) => !ready)
-            .map(([key]) => key);
-          const canCreateIER = !ierEntry && missingRequirements.length === 0;
-          const remarkBadge = ierEntry ? ierEntry.remarkStatus : null;
 
           return (
             <div key={teacher.teacherId} className="teacher-collapse-card">
               <div className="teacher-header" onClick={() => toggleExpand(teacher.teacherId)}>
                 <div className="teacher-header-info">
                   <h3>{teacherLabel}</h3>
-                  <p className="teacher-id">Teacher ID: {teacher.teacherId}</p>
+                  <p className="teacher-id">Employee ID: {teacher.employeeId || teacher.teacherId || "--"}</p>
                   <div className="assignment-chip-row">
                     <span className={`assignment-tag ${assignmentState}`}>{assignmentLabel}</span>
                   </div>
@@ -949,115 +1165,6 @@ export default function AdminDocuments() {
 
               {expanded[teacher.teacherId] && (
                 <div className="teacher-body">
-                  <div className="ier-summary-card">
-                    <div className="ier-summary-header">
-                      <div>
-                        <h4>Initial Evaluation Result</h4>
-                        {ierEntry ? (
-                          <p className="ier-summary-subtitle">
-                            Application Code: <strong>{ierEntry.applicationCode}</strong>
-                          </p>
-                        ) : (
-                          <p className="ier-summary-subtitle">Teacher is not yet listed in the IER.</p>
-                        )}
-                      </div>
-                      <div className={`ier-status-badge status-${(remarkBadge || "pending").toLowerCase()}`}>
-                        {ierEntry ? remarkBadge?.toUpperCase() : "NOT LISTED"}
-                      </div>
-                    </div>
-                    <div className="ier-summary-grid">
-                      <div>
-                        <span className="ier-summary-label">Approved Education</span>
-                        <span className="ier-summary-value">{approvedEducation.length}</span>
-                      </div>
-                      <div>
-                        <span className="ier-summary-label">Approved Trainings</span>
-                        <span className="ier-summary-value">{approvedTraining.length} • {trainingHoursTotal} hrs</span>
-                      </div>
-                      <div>
-                        <span className="ier-summary-label">Approved Experience</span>
-                        <span className="ier-summary-value">{approvedExperience.length} • {experienceYearsTotal.toFixed(2)} yrs</span>
-                      </div>
-                      <div>
-                        <span className="ier-summary-label">Approved Eligibility</span>
-                        <span className="ier-summary-value">{approvedEligibility.length}</span>
-                      </div>
-                      <div>
-                        <span className="ier-summary-label">Performance Status</span>
-                        <span className="ier-summary-value">
-                          {ierEntry?.performanceStatus || derivePerformanceStatus(ipcrfList.find((record) => record.status === "approved")?.rating)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="ier-summary-actions">
-                      <button
-                        type="button"
-                        className="primary-btn"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          if (missingRequirements.length) {
-                            toast.info(`Cannot create IER yet. Missing: ${missingRequirements.join(", ")}`);
-                            return;
-                          }
-                          openIERModal({
-                            teacher,
-                            approvedEducation,
-                            approvedTraining,
-                            approvedExperience,
-                            approvedEligibility,
-                            trainingHoursTotal,
-                            experienceYearsTotal
-                          });
-                        }}
-                        disabled={!canCreateIER}
-                      >
-                        {ierEntry ? "Already in IER" : "Create IER"}
-                      </button>
-                      {ierEntry && (
-                        <div className="ier-remark-actions">
-                          <span className="ier-remark-label">Remark:</span>
-                          <button
-                            type="button"
-                            className="outline-btn"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handleIERRemark(ierEntry, "qualified");
-                            }}
-                            disabled={remarkUpdatingId === ierEntry.id}
-                          >
-                            Mark Qualified
-                          </button>
-                          <button
-                            type="button"
-                            className="outline-btn danger"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handleIERRemark(ierEntry, "disqualified");
-                            }}
-                            disabled={remarkUpdatingId === ierEntry.id}
-                          >
-                            Mark Disqualified
-                          </button>
-                          <button
-                            type="button"
-                            className="outline-btn subtle"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handleIERRemark(ierEntry, "pending");
-                            }}
-                            disabled={remarkUpdatingId === ierEntry.id}
-                          >
-                            Clear Remark
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                    {!ierEntry && missingRequirements.length > 0 && (
-                      <p className="ier-requirements-hint">
-                        Approved records required before creating an IER: {missingRequirements.join(", ")}
-                      </p>
-                    )}
-                  </div>
                   {(() => {
                     const sections = [
                       {
@@ -1095,12 +1202,14 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{label}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => reviewEducation(record.id, "Approved")}
                                       disabled={record.status === "Approved"}
@@ -1108,6 +1217,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => reviewEducation(record.id, "Rejected")}
                                       disabled={record.status === "Rejected"}
@@ -1151,12 +1261,14 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{label}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => reviewEligibility(record.id, "Approved")}
                                       disabled={record.status === "Approved"}
@@ -1164,6 +1276,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => reviewEligibility(record.id, "Rejected")}
                                       disabled={record.status === "Rejected"}
@@ -1207,12 +1320,14 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{statusLabel}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => reviewTraining(record.id, "Approved")}
                                       disabled={record.status === "Approved"}
@@ -1220,6 +1335,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => reviewTraining(record.id, "Rejected")}
                                       disabled={record.status === "Rejected"}
@@ -1265,12 +1381,14 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{statusLabel}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
-                                      onClick={() => window.open(record.evidenceLink, "_blank", "noopener")}
+                                      onClick={() => evidence.openEvidence(record.evidenceLink)}
                                     >
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => reviewExperience(record.id, "Approved")}
                                       disabled={record.status === "Approved"}
@@ -1278,6 +1396,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => reviewExperience(record.id, "Rejected")}
                                       disabled={record.status === "Rejected"}
@@ -1306,6 +1425,7 @@ export default function AdminDocuments() {
                               const reviewStatus = (record.status || "").toUpperCase() || "PENDING";
                               const statusClass = (record.status || "pending").toLowerCase();
                               const evidenceHref = resolveEvidenceLink(record.file_path);
+                              const metricHighlights = buildMetricHighlights(record);
 
                               return (
                                 <div key={record.id} className="doc-row">
@@ -1314,6 +1434,18 @@ export default function AdminDocuments() {
                                     <p className="doc-meta">Final Rating: {ratingText}</p>
                                     <p className="doc-meta">Adjectival Rating: {adjective}</p>
                                     <p className="doc-meta">Performance Status: {statusLabel}</p>
+                                    {metricHighlights.length > 0 && (
+                                      <div className="metrics-summary">
+                                        <p className="metrics-summary-label">Metrics</p>
+                                        <ul className="metrics-summary-list">
+                                          {metricHighlights.map((entry) => (
+                                            <li key={entry.rating} className="metrics-summary-item">
+                                              <span className="metrics-summary-rating">{entry.rating}:</span> {entry.summary}
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      </div>
+                                    )}
                                     {record.admin_notes && (
                                       <p className="admin-note-text">Admin notes: {record.admin_notes}</p>
                                     )}
@@ -1321,10 +1453,18 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{reviewStatus}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
+                                      className="doc-btn metrics-btn"
+                                      onClick={() => openMetricsModal(teacher, record)}
+                                    >
+                                      Metrics
+                                    </button>
+                                    <button
+                                      type="button"
                                       className="doc-btn view-btn"
                                       onClick={() => {
                                         if (evidenceHref) {
-                                          window.open(evidenceHref, "_blank", "noopener");
+                                          evidence.openEvidence(evidenceHref);
                                         } else {
                                           toast.info("No evidence link provided.");
                                         }
@@ -1334,6 +1474,7 @@ export default function AdminDocuments() {
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => approvePerformance(record.id)}
                                       disabled={record.status === "approved"}
@@ -1341,6 +1482,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => rejectPerformance(record.id)}
                                       disabled={record.status === "rejected"}
@@ -1387,10 +1529,11 @@ export default function AdminDocuments() {
                                   <span className={`doc-status ${statusClass}`}>{status}</span>
                                   <div className="doc-actions">
                                     <button
+                                      type="button"
                                       className="doc-btn view-btn"
                                       onClick={() => {
                                         if (evidenceHref) {
-                                          window.open(evidenceHref, "_blank", "noopener");
+                                          evidence.openEvidence(evidenceHref);
                                         } else {
                                           toast.info("No evidence link provided.");
                                         }
@@ -1400,6 +1543,7 @@ export default function AdminDocuments() {
                                       View
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn approve-btn"
                                       onClick={() => approveAchievement(achievement.id)}
                                       disabled={isApproved}
@@ -1407,6 +1551,7 @@ export default function AdminDocuments() {
                                       Approve
                                     </button>
                                     <button
+                                      type="button"
                                       className="doc-btn reject-btn"
                                       onClick={() => rejectAchievement(achievement.id)}
                                       disabled={isRejected}
@@ -1438,6 +1583,15 @@ export default function AdminDocuments() {
                       </div>
                     ));
                   })()}
+                  <div className="collapse-footer">
+                    <button
+                      type="button"
+                      className="collapse-close-btn"
+                      onClick={() => toggleExpand(teacher.teacherId)}
+                    >
+                      Close ⌃
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1445,27 +1599,23 @@ export default function AdminDocuments() {
         })}
       </div>
 
-      {ierModal && (
-        <div className="modal-backdrop" onClick={closeIERModal}>
+      {metricsModal && (
+        <div className="modal-backdrop" onClick={closeMetricsModal}>
           <div
-            className="modal-content ier-modal"
+            className="modal-content metrics-modal"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="modal-header">
-              <h2>Create IER Entry</h2>
-              <button
-                type="button"
-                className="modal-close"
-                onClick={closeIERModal}
-                disabled={ierSubmitting}
-              >
+              <h2>Update IPCRF Metrics</h2>
+              <button type="button" className="modal-close" onClick={closeMetricsModal}>
                 ×
               </button>
             </div>
             <div className="modal-body">
               <p className="modal-description">
-                Teacher: <strong>{ierModal.teacher.email || `Teacher ${ierModal.teacher.teacherId}`}</strong>
+                Teacher: <strong>{teacherDisplay(metricsModal.teacher)}</strong>
               </p>
+<<<<<<< HEAD
 
               <div className="ier-modal-grid">
                 <label className="modal-label">
@@ -1512,106 +1662,43 @@ export default function AdminDocuments() {
                     disabled={ierSubmitting}
                   />
                 </label>
+=======
+              <p className="modal-description">School Year: <strong>{metricsModal.record.year}</strong></p>
+              <div className="metrics-group-wrapper">
+                {METRIC_GROUPS.map((group) => (
+                  <div key={`${group.type}-${group.rating}`} className="metrics-group">
+                    <h4>{group.type} at {group.rating}</h4>
+                    <div className="metrics-grid">
+                      {group.fields.map((field) => (
+                        <label key={field.formKey} className="modal-label">
+                          <span>{field.label}</span>
+                          <input
+                            type="number"
+                            min="0"
+                            className="modal-input"
+                            value={metricsModal.form[field.formKey] ?? ""}
+                            onChange={(event) => updateMetricsField(field.formKey, event.target.value)}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
               </div>
-
-              <hr className="modal-divider" />
-
-              <label className="modal-label">
-                Education to Display
-                <select
-                  className="modal-select"
-                  value={ierModal.form.educationId}
-                  onChange={(event) => handleIERFormChange("educationId", Number(event.target.value))}
-                  disabled={ierSubmitting}
-                >
-                  {ierModal.options.education.map((record) => (
-                    <option key={record.id} value={record.id}>
-                      {record.level} — {record.degreeTitle} ({record.school})
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="modal-label">
-                Training to Display
-                <select
-                  className="modal-select"
-                  value={ierModal.form.trainingId}
-                  onChange={(event) => handleIERFormChange("trainingId", Number(event.target.value))}
-                  disabled={ierSubmitting}
-                >
-                  {ierModal.options.training.map((record) => (
-                    <option key={record.id} value={record.id}>
-                      {record.title} • {record.hours} hrs ({formatDate(record.startDate)} - {formatDate(record.endDate)})
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="modal-label">
-                Experience to Display
-                <select
-                  className="modal-select"
-                  value={ierModal.form.experienceId}
-                  onChange={(event) => handleIERFormChange("experienceId", Number(event.target.value))}
-                  disabled={ierSubmitting}
-                >
-                  {ierModal.options.experience.map((record) => {
-                    const years = calculateExperienceYears(record).toFixed(2);
-                    return (
-                      <option key={record.id} value={record.id}>
-                        {record.positionTitle} • {record.employerName} ({years} yrs)
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-
-              <label className="modal-label">
-                Eligibility to Display
-                <select
-                  className="modal-select"
-                  value={ierModal.form.eligibilityId}
-                  onChange={(event) => handleIERFormChange("eligibilityId", Number(event.target.value))}
-                  disabled={ierSubmitting}
-                >
-                  {ierModal.options.eligibility.map((record) => (
-                    <option key={record.id} value={record.id}>
-                      {record.eligibilityType} • {record.examinationDate ? formatDate(record.examinationDate) : "Date n/a"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="ier-modal-totals">
-                <div>
-                  <span className="ier-total-label">Total Approved Training Hours</span>
-                  <strong>{ierModal.totals.trainingHours}</strong>
-                </div>
-                <div>
-                  <span className="ier-total-label">Total Approved Experience Years</span>
-                  <strong>{ierModal.totals.experienceYears.toFixed(2)}</strong>
-                </div>
-              </div>
-
-              <p className="modal-helper">Application code will be generated automatically based on the selected fields.</p>
+              <p className="modal-helper">Leave a field blank if it does not apply.</p>
             </div>
             <div className="modal-footer">
-              <button
-                type="button"
-                className="modal-secondary-btn"
-                onClick={closeIERModal}
-                disabled={ierSubmitting}
-              >
+              <button type="button" className="modal-secondary-btn" onClick={closeMetricsModal} disabled={metricsSubmitting}>
                 Cancel
               </button>
               <button
                 type="button"
                 className="modal-primary-btn"
-                onClick={handleCreateIER}
-                disabled={ierSubmitting}
+                onClick={submitMetricsModal}
+                disabled={metricsSubmitting}
               >
-                {ierSubmitting ? "Creating..." : "Create IER"}
+                {metricsSubmitting ? "Saving..." : "Save"}
               </button>
             </div>
           </div>
@@ -1637,7 +1724,7 @@ export default function AdminDocuments() {
             </div>
             <div className="modal-body">
               <p className="modal-description">
-                Teacher: <strong>{assignmentModal.teacher.email || `Teacher ${assignmentModal.teacher.teacherId}`}</strong>
+                Teacher: <strong>{teacherDisplay(assignmentModal.teacher)}</strong>
               </p>
               <label className="modal-label" htmlFor="assessor-select">
                 Assessor
@@ -1712,7 +1799,7 @@ export default function AdminDocuments() {
             </div>
             <div className="modal-body">
               <p className="modal-description">
-                Teacher: <strong>{logsModal.teacher.email || `Teacher ${logsModal.teacher.teacherId}`}</strong>
+                Teacher: <strong>{teacherDisplay(logsModal.teacher)}</strong>
               </p>
               {logsModal.loading ? (
                 <p className="modal-empty">Loading...</p>
@@ -1753,6 +1840,7 @@ export default function AdminDocuments() {
           </div>
         </div>
       )}
+      {evidence.modal}
     </div>
   );
 }

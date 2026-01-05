@@ -58,6 +58,39 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         unique: true,
       },
+      firstName: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      lastName: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      middleName: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      employeeId: {
+        type: DataTypes.STRING,
+        allowNull: true,
+        unique: true,
+      },
+      positionCode: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      gradeLevelCode: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      school: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      contactNumber: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
       passwordHash: {
         type: DataTypes.STRING,
         allowNull: false,

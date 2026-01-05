@@ -7,13 +7,144 @@ const {
   TeacherExperience,
   TeacherEligibility,
   User,
+<<<<<<< HEAD
   Position
+=======
+  AnnouncementApplication,
+  TeacherAnnouncement
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
 } = require("../models");
 const { calculateYears } = require("../models/teacherexperience");
 const documentActionLogService = require("./documentactionlogs.service");
 const db = require("../db");
+const {
+  resolvePosition,
+  attachPositionMeta
+} = require("../constants/positionTitles");
+const {
+  resolveGradeLevel,
+  attachGradeLevelMeta
+} = require("../constants/gradeLevels");
 
 const REMARK_STATUSES = ["pending", "qualified", "disqualified"];
+const APPLICATION_STATUS_PRIORITY = {
+  accepted: 0,
+  submitted: 1,
+  rejected: 2,
+  default: 3
+};
+
+async function resetApplicationToSubmittedForTeacher({ teacherId, actorId, actorRole }) {
+  if (!teacherId) return null;
+
+  const application = await AnnouncementApplication.findOne({
+    where: {
+      teacherId,
+      status: { [Op.ne]: "submitted" }
+    },
+    order: [
+      ["processedAt", "DESC"],
+      ["id", "DESC"]
+    ],
+    include: [{ model: TeacherAnnouncement, as: "announcement" }]
+  });
+
+  if (!application) return null;
+
+  application.status = "submitted";
+  application.processedAt = null;
+  await application.save();
+
+  try {
+    await documentActionLogService.createLog({
+      teacherId,
+      actorId,
+      actorRole,
+      section: "applications",
+      action: "application_reset",
+      details: `Application ${application.applicationCode || application.id} reopened for review`
+    });
+  } catch (logError) {
+    console.error("Application reset log error:", logError);
+  }
+
+  return application;
+}
+
+const IER_ENTRY_INCLUDE = [
+  {
+    model: User,
+    as: "teacher",
+    attributes: ["id", "email", "roleId", "firstName", "middleName", "lastName"]
+  },
+  {
+    model: TeacherEducation,
+    as: "selectedEducation",
+    attributes: ["id", "level", "degreeTitle", "school", "yearGraduated"]
+  },
+  {
+    model: TeacherTraining,
+    as: "selectedTraining",
+    attributes: ["id", "title", "provider", "hours", "startDate", "endDate"]
+  },
+  {
+    model: TeacherExperience,
+    as: "selectedExperience",
+    attributes: [
+      "id",
+      "employerName",
+      "positionTitle",
+      "experienceType",
+      "startDate",
+      "endDate",
+      "isCurrent"
+    ]
+  },
+  {
+    model: TeacherEligibility,
+    as: "selectedEligibility",
+    attributes: [
+      "id",
+      "eligibilityType",
+      "prcLicenseNumber",
+      "examinationDate",
+      "rating"
+    ]
+  },
+  {
+    model: User,
+    as: "remarkAuthor",
+    attributes: ["id", "email", "roleId"]
+  }
+];
+
+function serializeExperience(record) {
+  if (!record) return record;
+  if (typeof record.toJSON === "function") {
+    return attachPositionMeta(record.toJSON());
+  }
+  return attachPositionMeta(record);
+}
+
+function serializeIerEntry(entry) {
+  if (!entry) return null;
+  const plain = typeof entry.toJSON === "function" ? entry.toJSON() : entry;
+  const withGradeMeta = attachGradeLevelMeta(plain, { labelKey: "gradeLevel", codeKey: "gradeLevelCode" });
+  const enriched = attachPositionMeta(withGradeMeta, { labelKey: "targetPosition", codeKey: "targetPositionCode" });
+
+  if (enriched.teacher) {
+    const { firstName, middleName, lastName, email } = enriched.teacher;
+    const nameParts = [firstName, middleName, lastName].filter(Boolean);
+    const derived = nameParts.length ? nameParts.join(" ") : null;
+    enriched.teacher.fullName = derived || email || null;
+  }
+
+  if (enriched.selectedExperience) {
+    enriched.selectedExperience = attachPositionMeta(enriched.selectedExperience);
+  }
+
+  return enriched;
+}
 
 function sanitizeSegment(value, fallback) {
   if (!value || typeof value !== "string") {
@@ -72,9 +203,22 @@ async function fetchLatestPerformance(teacherId) {
   return recentResult.rows[0] || null;
 }
 
+async function findTeacherIerEntry(teacherId) {
+  if (!teacherId) {
+    return null;
+  }
+
+  return TeacherIER.findOne({
+    where: { teacherId },
+    include: IER_ENTRY_INCLUDE
+  });
+}
+
 function buildApplicationCode({ gradeLevel, targetPosition, applicationYear, sequenceNumber }) {
-  const gradeSegment = sanitizeSegment(gradeLevel, "UNK");
-  const targetSegment = sanitizeSegment(targetPosition, "UNK");
+  const gradeMeta = resolveGradeLevel({ code: gradeLevel, label: gradeLevel });
+  const positionMeta = resolvePosition({ code: targetPosition, label: targetPosition });
+  const gradeSegment = sanitizeSegment(gradeMeta ? gradeMeta.code : gradeLevel, "UNK");
+  const targetSegment = sanitizeSegment(positionMeta ? positionMeta.code : targetPosition, "UNK");
   const sequenceSegment = String(sequenceNumber).padStart(4, "0");
   return `${gradeSegment}-${targetSegment}-${applicationYear}-${sequenceSegment}`;
 }
@@ -125,24 +269,33 @@ function ensureApprovedRecord(record, label) {
   }
 }
 
-exports.createEntry = async (req, res) => {
+async function createIerEntry(payload, actor = {}, options = {}) {
   const {
     teacherId,
     gradeLevel,
+<<<<<<< HEAD
     positionId,
+=======
+    gradeLevelCode,
+    targetPosition,
+    targetPositionCode,
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
     applicationYear,
     educationId,
     trainingId,
     experienceId,
     eligibilityId
-  } = req.body || {};
+  } = payload || {};
 
   if (!teacherId) {
-    return res.status(400).json({ message: "teacherId is required" });
+    const error = new Error("teacherId is required");
+    error.status = 400;
+    throw error;
   }
 
-  const teacher = await User.findByPk(teacherId);
+  const teacher = await User.findByPk(teacherId, { transaction: options.transaction });
   if (!teacher) {
+<<<<<<< HEAD
     return res.status(404).json({ message: "Teacher not found" });
   }
 
@@ -158,11 +311,37 @@ exports.createEntry = async (req, res) => {
   const existing = await TeacherIER.findOne({ where: { teacherId } });
   if (existing) {
     return res.status(409).json({ message: "Teacher already has an IER entry" });
+=======
+    const error = new Error("Teacher not found");
+    error.status = 404;
+    throw error;
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
   }
 
   const normalizedYear = Number(applicationYear) || new Date().getFullYear();
+  const positionMeta = resolvePosition({ code: targetPositionCode, label: targetPosition });
+  if (targetPositionCode && !positionMeta) {
+    const error = new Error("Invalid target position code");
+    error.status = 400;
+    throw error;
+  }
 
-  const transaction = await sequelize.transaction();
+  const gradeMeta = resolveGradeLevel({ code: gradeLevelCode, label: gradeLevel });
+  if (!gradeMeta) {
+    const error = new Error("Invalid grade level");
+    error.status = 400;
+    throw error;
+  }
+
+  const storedTargetPosition = positionMeta
+    ? positionMeta.label
+    : targetPosition
+      ? String(targetPosition).trim() || null
+      : null;
+  const storedGradeLevel = gradeMeta.label;
+
+  const managedTransaction = !options.transaction;
+  const transaction = options.transaction || (await sequelize.transaction());
 
   try {
     const [education, training, experience, eligibility] = await Promise.all([
@@ -208,9 +387,17 @@ exports.createEntry = async (req, res) => {
       ? derivePerformanceStatus(performanceRecord.rating)
       : "Not evaluated";
 
+    const targetForCode = positionMeta ? positionMeta.code : storedTargetPosition;
+    const gradeForCode = gradeMeta.code;
+
     const applicationCode = buildApplicationCode({
+<<<<<<< HEAD
       gradeLevel,
       targetPosition: position.code,
+=======
+      gradeLevel: gradeForCode,
+      targetPosition: targetForCode,
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
       applicationYear: normalizedYear,
       sequenceNumber
     });
@@ -218,9 +405,14 @@ exports.createEntry = async (req, res) => {
     const entry = await TeacherIER.create(
       {
         teacherId,
+<<<<<<< HEAD
         gradeLevel: gradeLevel ? gradeLevel.trim() : null,
         positionId: position.id,
         targetPosition: position.title,
+=======
+        gradeLevel: storedGradeLevel,
+        targetPosition: storedTargetPosition,
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
         applicationYear: normalizedYear,
         sequenceNumber,
         applicationCode,
@@ -235,6 +427,7 @@ exports.createEntry = async (req, res) => {
       { transaction }
     );
 
+<<<<<<< HEAD
     await transaction.commit();
 
     try {
@@ -248,11 +441,41 @@ exports.createEntry = async (req, res) => {
       });
     } catch (logError) {
       console.error("IER create log error:", logError);
+=======
+    if (managedTransaction) {
+      await transaction.commit();
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
     }
 
-    return res.status(201).json(entry);
+    if (!options.skipLog) {
+      try {
+        await documentActionLogService.createLog({
+          teacherId,
+          actorId: actor?.id || null,
+          actorRole: actor?.role || null,
+          section: "ier",
+          action: "created",
+          details: `Added to IER with application code ${applicationCode}`
+        });
+      } catch (logError) {
+        console.error("IER create log error:", logError);
+      }
+    }
+
+    return entry;
   } catch (error) {
-    await transaction.rollback();
+    if (managedTransaction) {
+      await transaction.rollback();
+    }
+    throw error;
+  }
+}
+
+exports.createEntry = async (req, res) => {
+  try {
+    const entry = await createIerEntry(req.body || {}, req.user || {});
+    return res.status(201).json(serializeIerEntry(entry));
+  } catch (error) {
     console.error("IER create error:", error);
     return res.status(error.status || 500).json({ message: error.message || "Failed to create IER entry" });
   }
@@ -281,7 +504,12 @@ exports.listEntries = async (req, res) => {
     }
 
     if (gradeLevel) {
-      where.gradeLevel = { [Op.iLike]: `%${gradeLevel.trim()}%` };
+      const gradeFilterMeta = resolveGradeLevel({ code: gradeLevel, label: gradeLevel });
+      if (gradeFilterMeta) {
+        where.gradeLevel = gradeFilterMeta.label;
+      } else {
+        where.gradeLevel = { [Op.iLike]: `%${gradeLevel.trim()}%` };
+      }
     }
 
     if (status && REMARK_STATUSES.includes(status)) {
@@ -308,7 +536,7 @@ exports.listEntries = async (req, res) => {
       {
         model: User,
         as: "teacher",
-        attributes: ["id", "email", "roleId"]
+        attributes: ["id", "email", "roleId", "firstName", "middleName", "lastName"]
       },
       {
         model: TeacherEducation,
@@ -353,6 +581,7 @@ exports.listEntries = async (req, res) => {
       ]
     });
 
+<<<<<<< HEAD
     const sanitizedEntries = entries
       .map((entry) => entry.toJSON())
       .filter((entry) => {
@@ -365,24 +594,106 @@ exports.listEntries = async (req, res) => {
           entry.position?.title,
           entry.position?.code,
           entry.teacher?.email
+=======
+    const sanitizedEntries = entries.map((entry) => serializeIerEntry(entry));
+
+    const teacherIdsForAnnouncements = sanitizedEntries.map((entry) => entry.teacherId).filter(Boolean);
+    const announcementByTeacher = new Map();
+
+    if (teacherIdsForAnnouncements.length) {
+      const applications = await AnnouncementApplication.findAll({
+        where: { teacherId: { [Op.in]: teacherIdsForAnnouncements } },
+        include: [
+          {
+            model: TeacherAnnouncement,
+            as: "announcement"
+          }
+        ],
+        order: [
+          ["processedAt", "DESC"],
+          ["submittedAt", "DESC"],
+          ["id", "DESC"]
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
         ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        return haystack.includes(query);
       });
 
+      const rank = (status) => APPLICATION_STATUS_PRIORITY[status] ?? APPLICATION_STATUS_PRIORITY.default;
+
+      applications.forEach((application) => {
+        const teacherId = application.teacherId;
+        const current = announcementByTeacher.get(teacherId);
+        if (current && rank(current.status) <= rank(application.status)) {
+          return;
+        }
+
+        const serialized = typeof application.toJSON === "function" ? application.toJSON() : application;
+        const announcement = serialized.announcement
+          ? {
+              id: serialized.announcement.id,
+              title: serialized.announcement.title,
+              positionCode: serialized.announcement.positionCode,
+              gradeLevelCode: serialized.announcement.gradeLevelCode,
+              status: serialized.announcement.status,
+              deadline: serialized.announcement.deadline,
+              school: serialized.announcement.school
+            }
+          : null;
+
+        announcementByTeacher.set(teacherId, {
+          id: serialized.id,
+          status: serialized.status,
+          applicationCode: serialized.applicationCode,
+          applicationYear: serialized.applicationYear,
+          sequenceNumber: serialized.sequenceNumber,
+          submittedAt: serialized.submittedAt,
+          processedAt: serialized.processedAt,
+          announcement,
+          title: announcement?.title || null
+        });
+      });
+    }
+
+    const withAnnouncements = sanitizedEntries.map((entry) => {
+      const announcementInfo = announcementByTeacher.get(entry.teacherId) || null;
+      return {
+        ...entry,
+        announcement: announcementInfo?.announcement || null,
+        announcementTitle: announcementInfo?.title || null,
+        application: announcementInfo || null
+      };
+    });
+
+    const filteredBySearch = withAnnouncements.filter((entry) => {
+      if (!search) return true;
+      const query = search.trim().toLowerCase();
+      const haystack = [
+        entry.applicationCode,
+        entry.gradeLevel,
+        entry.gradeLevelCode,
+        entry.targetPosition,
+        entry.targetPositionCode,
+        entry.teacher?.email,
+        entry.announcementTitle,
+        entry.announcement?.school
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+
     if (view === "summary") {
-      // reduce payload for summary use-cases
       return res.json(
-        sanitizedEntries.map((entry) => ({
+        filteredBySearch.map((entry) => ({
           id: entry.id,
           teacherId: entry.teacherId,
           applicationCode: entry.applicationCode,
           applicationYear: entry.applicationYear,
           sequenceNumber: entry.sequenceNumber,
           gradeLevel: entry.gradeLevel,
+          gradeLevelCode: entry.gradeLevelCode,
           targetPosition: entry.targetPosition,
+          targetPositionCode: entry.targetPositionCode,
           remarkStatus: entry.remarkStatus,
           performanceStatus: entry.performanceStatus,
           trainingHoursTotal: entry.trainingHoursTotal,
@@ -395,12 +706,15 @@ exports.listEntries = async (req, res) => {
           teacher: entry.teacher,
           remarkAuthor: entry.remarkAuthor,
           remarkNote: entry.remarkNote,
-          remarkedAt: entry.remarkedAt
+          remarkedAt: entry.remarkedAt,
+          announcement: entry.announcement,
+          announcementTitle: entry.announcementTitle,
+          application: entry.application
         }))
       );
     }
 
-    return res.json(sanitizedEntries);
+    return res.json(filteredBySearch);
   } catch (error) {
     console.error("IER list error:", error);
     return res.status(500).json({ message: "Failed to list IER entries" });
@@ -411,6 +725,7 @@ exports.getEntry = async (req, res) => {
   const { id } = req.params;
 
   const entry = await TeacherIER.findByPk(id, {
+<<<<<<< HEAD
     include: [
       {
         model: User,
@@ -443,6 +758,9 @@ exports.getEntry = async (req, res) => {
         attributes: ["id", "email", "roleId"]
       }
     ]
+=======
+    include: IER_ENTRY_INCLUDE
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
   });
 
   if (!entry) {
@@ -478,10 +796,10 @@ exports.getEntry = async (req, res) => {
   ]);
 
   return res.json({
-    entry: entry.toJSON(),
+    entry: serializeIerEntry(entry),
     educationOptions,
     trainingRecords,
-    experienceRecords,
+    experienceRecords: experienceRecords.map(serializeExperience),
     eligibilityOptions,
     performanceRecords: performanceRecords.rows
   });
@@ -497,6 +815,17 @@ exports.deleteEntry = async (req, res) => {
   }
 
   const teacherId = entry.teacherId;
+
+  // Reopen the linked application (if any) so it returns to submitted state for review.
+  try {
+    await resetApplicationToSubmittedForTeacher({
+      teacherId,
+      actorId: req.user.id,
+      actorRole: req.user.role
+    });
+  } catch (resetError) {
+    console.error("IER reset application error:", resetError);
+  }
 
   await entry.destroy();
 
@@ -550,12 +879,13 @@ exports.setRemark = async (req, res) => {
     console.error("IER remark log error:", logError);
   }
 
-  return res.json(entry);
+  return res.json(serializeIerEntry(entry));
 };
 
 exports.getEntryForTeacher = async (req, res) => {
-  const { teacherId } = req.params;
+  const teacherId = Number(req.params.teacherId);
 
+<<<<<<< HEAD
   const entry = await TeacherIER.findOne({
     where: { teacherId },
     include: [
@@ -570,10 +900,33 @@ exports.getEntryForTeacher = async (req, res) => {
       }
     ]
   });
+=======
+  if (Number.isNaN(teacherId) || teacherId <= 0) {
+    return res.status(400).json({ message: "Invalid teacher identifier" });
+  }
+
+  const entry = await findTeacherIerEntry(teacherId);
+>>>>>>> 5081263b3ef41a9007ee552deeb3c78427dc35bd
 
   if (!entry) {
     return res.json(null);
   }
 
-  return res.json(entry);
+  return res.json(serializeIerEntry(entry));
 };
+
+exports.getEntryForSelf = async (req, res) => {
+  const entry = await findTeacherIerEntry(req.user.id);
+
+  if (!entry) {
+    return res.json(null);
+  }
+
+  if (req.user.role !== "teacher" && entry.teacherId !== req.user.id) {
+    return res.status(403).json({ message: "Forbidden" });
+  }
+
+  return res.json(serializeIerEntry(entry));
+};
+
+module.exports.createIerEntry = createIerEntry;

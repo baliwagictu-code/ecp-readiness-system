@@ -1,6 +1,7 @@
 import "./Education.css";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { EvidenceLinkButton, useEvidenceViewer } from "../../components/EvidenceViewer";
 import {
   EDUCATION_LEVELS,
   listMyEducation,
@@ -28,6 +29,7 @@ export default function Education() {
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const evidence = useEvidenceViewer();
 
   useEffect(() => {
     refreshRecords();
@@ -415,14 +417,12 @@ export default function Education() {
                       <td>{record.school}</td>
                       <td>{completionText}</td>
                       <td>
-                        <a
+                        <EvidenceLinkButton
                           href={record.evidenceLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          onOpen={evidence.openEvidence}
                           className="link"
-                        >
-                          View
-                        </a>
+                          label="View"
+                        />
                       </td>
                       <td>
                         <span className={`status-badge small ${normalizedStatus || "pending"}`}>
@@ -457,6 +457,7 @@ export default function Education() {
           </div>
         )}
       </section>
+      {evidence.modal}
     </div>
   );
 }

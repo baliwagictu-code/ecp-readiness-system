@@ -19,3 +19,6 @@ export const listDocumentActionLogs = (teacherId, params) =>
 
 export const getTeacherDocumentBundle = (teacherId) =>
   api.get(`/document-assignments/teacher/${teacherId}/records`);
+
+export const listMyDocumentActionLogs = (params) =>
+  api.get("/document-action-logs/me", { params });

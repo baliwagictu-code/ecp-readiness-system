@@ -2,8 +2,7 @@ import "./AchievementDetails.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import AchievementForm from "../../components/achievements/AchievementForm";
-import AchievementStatusBadge from "../../components/achievements/AchievementStatusBadge";
+import { AchievementForm, AchievementStatusBadge } from "../../components/Achievements";
 import {
   API_ROOT,
   getAchievement,

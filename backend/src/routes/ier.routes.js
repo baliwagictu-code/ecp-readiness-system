@@ -7,6 +7,7 @@ const controller = require("../controllers/ier.controller");
 
 router.use(auth);
 
+router.get("/me", role("teacher"), controller.getEntryForSelf);
 router.get("/teacher/:teacherId", role("admin", "assessor"), controller.getEntryForTeacher);
 router.post("/", role("admin"), controller.createEntry);
 router.get("/", role("admin", "assessor"), controller.listEntries);
